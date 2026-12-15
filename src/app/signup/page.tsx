@@ -30,7 +30,7 @@ export default function SignupPage() {
     let supabase;
     try { supabase = createClient(); } catch { setError("Supabase non configuré (.env.local manquant)."); setLoading(false); return; }
     const origin = window.location.origin;
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -40,8 +40,19 @@ export default function SignupPage() {
     });
     setLoading(false);
     if (error) {
-      // message neutre pour ne pas révéler l'existence d'un compte
-      setError("Impossible de créer le compte. Vérifiez vos informations (adresse e-mail valide, pseudo disponible).");
+      const msg = error.message.toLowerCase();
+      if (msg.includes("already") || msg.includes("registered") || msg.includes("exists")) {
+        setError("Impossible de créer le compte. Cette adresse e-mail ou ce pseudo est peut-être déjà utilisé.");
+      } else if (msg.includes("password")) {
+        setError("Mot de passe refusé : utilisez au moins 8 caractères.");
+      } else {
+        setError("Impossible de créer le compte. Vérifiez vos informations (adresse e-mail valide, pseudo disponible).");
+      }
+      return;
+    }
+    // Supabase peut renvoyer un user "obfuscated" (identities vide) quand l'email existe déjà
+    if (data?.user && Array.isArray((data.user as any).identities) && (data.user as any).identities.length === 0) {
+      setError("Impossible de créer le compte. Cette adresse e-mail est peut-être déjà utilisée.");
       return;
     }
     setDone(true);
@@ -53,7 +64,7 @@ export default function SignupPage() {
       <div className="auth-card glass">
         <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span>Souvenirs du Monde</span></div>
         <h1>Créer un compte</h1>
-        <p className="sub">Une seule méthode : e-mail, pseudo unique et mot de passe.</p>
+        <p className="sub">Renseignez votre e-mail, un pseudo unique et un mot de passe sécurisé.</p>
 
         <div className="stack" style={{ marginBottom: 18 }}>
           <Link href="/login" className="btn" style={{ textAlign: "center" }}>← Retour à l'accueil</Link>
