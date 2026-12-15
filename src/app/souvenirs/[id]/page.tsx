@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import LogoTag from "@/components/LogoTag";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { Memory } from "@/lib/types";
@@ -24,7 +25,7 @@ export default function MemoryPublicPage() {
     <main className="page">
       <div className="page-inner">
         <div className="page-header">
-          <div className="brand"><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
+          <div className="brand"><span className="brand-dot" /><LogoTag /></div>
           <Link className="btn" href="/">← Globe</Link>
         </div>
         {error && <div className="error">{error}</div>}

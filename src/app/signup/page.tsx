@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import LogoTag from "@/components/LogoTag";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -64,7 +65,7 @@ export default function SignupPage() {
     <main className="auth-page">
       <Starfield />
       <div className="auth-card glass">
-        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
+        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><LogoTag /></div>
         <h1>Créer un compte</h1>
         <p className="sub">Renseignez votre e-mail, un pseudo unique et un mot de passe sécurisé.</p>
 

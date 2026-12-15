@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import LogoTag from "@/components/LogoTag";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -123,7 +124,7 @@ export default function SettingsPage() {
       <div className="page-inner" style={{ maxWidth: 860 }}>
         <div className="page-header">
           <div>
-            <div className="brand" style={{ marginBottom: 10 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
+            <div className="brand" style={{ marginBottom: 10 }}><span className="brand-dot" /><LogoTag /></div>
             <h1 className="page-title">Réglages</h1>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

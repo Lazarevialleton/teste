@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import LogoTag from "@/components/LogoTag";
 import Link from "next/link";
 import type { Profile, Memory } from "@/lib/types";
 
@@ -25,7 +26,7 @@ export default function MyProfilePage() {
       <div className="page-inner">
         <div className="page-header">
           <div>
-            <div className="brand" style={{ marginBottom: 10 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
+            <div className="brand" style={{ marginBottom: 10 }}><span className="brand-dot" /><LogoTag /></div>
             <h1 className="page-title">Mon profil</h1>
           </div>
           <div style={{ display: "flex", gap: 8 }}>

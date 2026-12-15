@@ -1,9 +1,11 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import Link from "next/link";
+import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import Starfield from "@/components/Starfield";
+import LogoTag from "@/components/LogoTag";
+import FenceButton from "@/components/FenceButton";
 
 function LoginForm() {
   const router = useRouter();
@@ -17,32 +19,40 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(
     params.get("error") ? "Échec de l'authentification. Réessayez." : null
   );
+  const zoneRef = useRef<HTMLDivElement>(null);
+  const [cursorMode, setCursorMode] = useState<"marker" | "pliers" | "">("");
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onPointerMove = (e: React.PointerEvent) => {
+    const root = zoneRef.current;
+    if (!root) return;
+    const x = e.clientX, y = e.clientY;
+    let bestInput = Infinity;
+    let bestBtn = Infinity;
+    root.querySelectorAll("input, textarea, [data-cursor='marker']").forEach((el) => {
+      const r = (el as HTMLElement).getBoundingClientRect();
+      bestInput = Math.min(bestInput, dist(x, y, r));
+    });
+    root.querySelectorAll("button, a, [data-cursor='pliers']").forEach((el) => {
+      const r = (el as HTMLElement).getBoundingClientRect();
+      bestBtn = Math.min(bestBtn, dist(x, y, r));
+    });
+    if (bestInput === Infinity && bestBtn === Infinity) { setCursorMode(""); return; }
+    setCursorMode(bestInput <= bestBtn ? "marker" : "pliers");
+  };
+
+  const onSubmit = async () => {
     setLoading(true);
     setError(null);
     let supabase;
     try { supabase = createClient(); } catch { setError("Supabase non configuré (.env.local manquant)."); setLoading(false); return; }
     const clean = username.trim().toLowerCase();
     const { data: email, error: rpcError } = await supabase.rpc("email_for_username", { p_username: clean });
-    if (rpcError || !email) {
-      setError("Pseudo ou mot de passe incorrect.");
-      setLoading(false);
-      return;
-    }
+    if (rpcError || !email) { setError("Pseudo ou mot de passe incorrect."); setLoading(false); return; }
     const { error } = await supabase.auth.signInWithPassword({ email: String(email), password });
     setLoading(false);
-    if (error) {
-      setError("Pseudo ou mot de passe incorrect.");
-      return;
-    }
-    if (remember) {
-      localStorage.setItem("sdm_remember", "1");
-    } else {
-      localStorage.removeItem("sdm_remember");
-      sessionStorage.setItem("sdm_session", "1");
-    }
+    if (error) { setError("Pseudo ou mot de passe incorrect."); return; }
+    if (remember) { localStorage.setItem("sdm_remember", "1"); }
+    else { localStorage.removeItem("sdm_remember"); sessionStorage.setItem("sdm_session", "1"); }
     router.push(next);
     router.refresh();
   };
@@ -50,30 +60,34 @@ function LoginForm() {
   return (
     <main className="auth-page">
       <Starfield />
-      <div className="auth-card glass">
-        <div className="brand-name hero">GPGraff</div>
+      <div
+        ref={zoneRef}
+        onPointerMove={onPointerMove}
+        className={`auth-card glass login-zone ${cursorMode === "marker" ? "cursor-marker" : cursorMode === "pliers" ? "cursor-pliers" : ""}`}
+      >
+        <div style={{ marginBottom: 10 }}><LogoTag hero /></div>
         <p className="sub">Explorez la Terre, déposez vos souvenirs et partagez-les en toute sécurité.</p>
 
         {mode === "home" ? (
           <div className="stack" style={{ marginTop: 8 }}>
-            <button className="btn btn-primary" style={{ padding: "14px 16px", fontSize: 16 }} onClick={() => { setMode("login"); setError(null); }}>
+            <FenceButton className="btn-primary" style={{ padding: "14px 16px", fontSize: 16, width: "100%" }} onAction={() => { setMode("login"); setError(null); }}>
               Connexion
-            </button>
-            <Link href="/signup" className="btn" style={{ padding: "14px 16px", fontSize: 16, textAlign: "center" }}>
+            </FenceButton>
+            <FenceButton style={{ padding: "14px 16px", fontSize: 16, width: "100%" }} href="/signup">
               Créer un compte
-            </Link>
-            <Link href="/reset-password" className="btn" style={{ padding: "14px 16px", fontSize: 16, textAlign: "center" }}>
+            </FenceButton>
+            <FenceButton style={{ padding: "14px 16px", fontSize: 16, width: "100%" }} href="/reset-password">
               Mot de passe oublié ?
-            </Link>
+            </FenceButton>
           </div>
         ) : (
           <>
             <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
               <button className="btn btn-ghost" onClick={() => { setMode("home"); setError(null); }}>← Retour</button>
             </div>
-            <h2 style={{ margin: "0 0 14px", fontSize: 22 }}>Connexion</h2>
+            <h2 style={{ margin: "0 0 14px", fontSize: 22, fontFamily: "'Permanent Marker', cursive", color: "#e9efff" }}>Connexion</h2>
             {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
-            <form className="stack" onSubmit={onSubmit}>
+            <form className="stack" onSubmit={(e) => e.preventDefault()}>
               <div>
                 <label htmlFor="username">Pseudo</label>
                 <input id="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Votre pseudo" autoComplete="username" />
@@ -86,13 +100,15 @@ function LoginForm() {
                 <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                 Rester connecté sur cet appareil
               </label>
-              <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Connexion..." : "Se connecter"}</button>
+              <FenceButton className="btn-primary" style={{ padding: "12px 16px", fontSize: 16, width: "100%" }} disabled={loading} onAction={onSubmit}>
+                {loading ? "Connexion..." : "Se connecter"}
+              </FenceButton>
             </form>
             <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>
-              <Link href="/reset-password" style={{ color: "#c4b5fd" }}>Mot de passe oublié ?</Link>
+              <a href="/reset-password" style={{ color: "#c4b5fd" }} onClick={(e) => { e.preventDefault(); router.push("/reset-password"); }}>Mot de passe oublié ?</a>
             </p>
             <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-              Pas encore de compte ? <Link href="/signup" style={{ color: "#7dd3fc" }}>Créer un compte</Link>
+              Pas encore de compte ? <a href="/signup" style={{ color: "#7dd3fc" }} onClick={(e) => { e.preventDefault(); router.push("/signup"); }}>Créer un compte</a>
             </p>
           </>
         )}
@@ -101,7 +117,11 @@ function LoginForm() {
   );
 }
 
-import Starfield from "@/components/Starfield";
+function dist(x: number, y: number, r: DOMRect) {
+  const dx = Math.max(r.left - x, 0, x - r.right);
+  const dy = Math.max(r.top - y, 0, y - r.bottom);
+  return Math.hypot(dx, dy);
+}
 
 export default function LoginPage() {
   return (

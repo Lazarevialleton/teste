@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import LogoTag from "@/components/LogoTag";
 import Starfield from "@/components/Starfield";
 import { createClient } from "@/lib/supabase/server";
 import GlobeApp from "@/components/GlobeApp";
@@ -9,7 +10,7 @@ export default async function Home() {
       <main className="auth-page">
         <Starfield />
         <div className="auth-card glass">
-          <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
+          <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><LogoTag /></div>
           <h1>Configuration requise</h1>
           <p className="sub">Supabase n&apos;est pas encore configuré.</p>
           <ol className="muted" style={{ lineHeight: 1.8, paddingLeft: 18 }}>

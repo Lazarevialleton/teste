@@ -1,30 +1,23 @@
 "use client";
 
 const CANS = [
-  { left: "8%", top: "12%", color: "#ff4fd8", delay: "0s", dur: "7s", rot: -18, scale: 1 },
-  { left: "70%", top: "8%", color: "#7dd3fc", delay: "2.2s", dur: "8s", rot: -12, scale: 0.9 },
-  { left: "35%", top: "28%", color: "#a3ff12", delay: "4.5s", dur: "7.5s", rot: -22, scale: 0.85 },
-  { left: "82%", top: "35%", color: "#fbbf24", delay: "1s", dur: "9s", rot: -15, scale: 1.05 },
-  { left: "15%", top: "55%", color: "#c4b5fd", delay: "5.5s", dur: "8.5s", rot: -20, scale: 0.8 },
-  { left: "55%", top: "62%", color: "#fb7185", delay: "3.2s", dur: "7.8s", rot: -16, scale: 0.95 },
-  { left: "90%", top: "70%", color: "#34d399", delay: "6.5s", dur: "9.5s", rot: -14, scale: 0.75 },
+  { left: "6%",  top: "10%", color: "#ff4fd8", delay: "0s",   dur: "7.5s", rot: -18, scale: 1 },
+  { left: "68%", top: "7%",  color: "#7dd3fc", delay: "2.2s", dur: "8.5s", rot: -12, scale: 0.9 },
+  { left: "32%", top: "26%", color: "#a3ff12", delay: "4.5s", dur: "7.8s", rot: -22, scale: 0.85 },
+  { left: "80%", top: "34%", color: "#fbbf24", delay: "1s",   dur: "9.2s", rot: -15, scale: 1.05 },
+  { left: "12%", top: "54%", color: "#c4b5fd", delay: "5.5s", dur: "8.8s", rot: -20, scale: 0.8 },
+  { left: "52%", top: "62%", color: "#fb7185", delay: "3.2s", dur: "8s",   rot: -16, scale: 0.95 },
+  { left: "86%", top: "72%", color: "#34d399", delay: "6.5s", dur: "9.8s", rot: -14, scale: 0.75 },
+  { left: "42%", top: "78%", color: "#ff7a00", delay: "1.8s", dur: "8.2s", rot: -19, scale: 0.8 },
 ];
 
 function Can({ color }: { color: string }) {
   return (
     <svg width="28" height="46" viewBox="0 0 28 46" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ display: "block" }}>
-      {/* spray mist */}
-      <g className="spray-mist">
-        <circle cx="6" cy="3" r="1.2" fill={color} opacity="0.9" />
-        <circle cx="2" cy="6" r="1" fill={color} opacity="0.7" />
-        <circle cx="9" cy="0" r="0.8" fill={color} opacity="0.6" />
-        <circle cx="-1" cy="2" r="0.9" fill={color} opacity="0.5" />
-        <circle cx="4" cy="-2" r="0.7" fill={color} opacity="0.5" />
-      </g>
       {/* nozzle */}
       <rect x="10" y="6" width="8" height="5" rx="1.5" fill="#d4d4d8" />
       <rect x="11.5" y="3" width="5" height="4" rx="1" fill="#a1a1aa" />
-      <rect x="9" y="9" width="3" height="2" rx="0.5" fill={color} />
+      <rect x="8.5" y="9.5" width="3.5" height="2" rx="0.5" fill={color} />
       {/* cap rim */}
       <rect x="7" y="11" width="14" height="3" rx="1" fill="#e4e4e7" />
       {/* body */}
@@ -63,9 +56,13 @@ export default function Starfield({ showCans = true }: { showCans?: boolean }) {
             ["--scale" as any]: c.scale,
           }}
         >
-          <span className="can-trail" style={{ background: `linear-gradient(90deg, transparent, ${c.color})` }} />
           <span className="can-shake">
             <Can color={c.color} />
+            {/* paint spray from nozzle */}
+            <span className="spray-jet" style={{ background: `linear-gradient(90deg, ${c.color}00 0%, ${c.color}cc 30%, ${c.color}ff 70%, ${c.color}ff 100%)`, boxShadow: `0 0 10px ${c.color}, 0 0 22px ${c.color}` }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -18, top: 2 }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -30, top: -2, animationDelay: ".1s", width: 3, height: 3 }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -10, top: 6, animationDelay: ".2s", width: 2, height: 2 }} />
           </span>
         </span>
       ))}

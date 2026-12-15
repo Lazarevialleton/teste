@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import LogoTag from "@/components/LogoTag";
 import { useRouter } from "next/navigation";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -270,7 +271,7 @@ export default function GlobeApp() {
       <header className="topbar glass">
         <div className="brand">
           <span className="brand-dot" />
-          <span className="brand-name">GPGraff</span>
+          <LogoTag />
         </div>
 
         <form className="search-wrap" onSubmit={onSearch}>

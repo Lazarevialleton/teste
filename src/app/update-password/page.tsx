@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import LogoTag from "@/components/LogoTag";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -32,7 +33,7 @@ export default function UpdatePasswordPage() {
     <main className="auth-page">
       <Starfield />
       <div className="auth-card glass">
-        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
+        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><LogoTag /></div>
         <h1>Nouveau mot de passe</h1>
         <p className="sub">Choisissez un nouveau mot de passe sécurisé.</p>
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
