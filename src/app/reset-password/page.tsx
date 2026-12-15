@@ -35,7 +35,7 @@ export default function ResetPasswordPage() {
     <main className="auth-page">
       <div className="starfield" />
       <div className="auth-card glass">
-        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span>Souvenirs du Monde</span></div>
+        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
         <h1>Mot de passe oublié ?</h1>
         <p className="sub">Renseignez votre e-mail et votre pseudo pour recevoir un lien sécurisé.</p>
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}

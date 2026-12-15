@@ -30,7 +30,7 @@ export default function UpdatePasswordPage() {
     <main className="auth-page">
       <div className="starfield" />
       <div className="auth-card glass">
-        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span>Souvenirs du Monde</span></div>
+        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
         <h1>Nouveau mot de passe</h1>
         <p className="sub">Choisissez un nouveau mot de passe sécurisé.</p>
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}

@@ -123,7 +123,7 @@ export default function SettingsPage() {
       <div className="page-inner" style={{ maxWidth: 860 }}>
         <div className="page-header">
           <div>
-            <div className="brand" style={{ marginBottom: 10 }}><span className="brand-dot" /><span>Souvenirs du Monde</span></div>
+            <div className="brand" style={{ marginBottom: 10 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
             <h1 className="page-title">Réglages</h1>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

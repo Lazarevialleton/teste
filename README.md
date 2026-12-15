@@ -1,4 +1,4 @@
-# Souvenirs du Monde
+# GPGraff
 
 Plateforme web immersive pour déposer, consulter et partager des souvenirs géolocalisés sur un globe 3D.
 

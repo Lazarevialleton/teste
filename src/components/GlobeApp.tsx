@@ -269,7 +269,7 @@ export default function GlobeApp() {
       <header className="topbar glass">
         <div className="brand">
           <span className="brand-dot" />
-          <span>Souvenirs du Monde</span>
+          <span className="brand-name">GPGraff</span>
         </div>
 
         <form className="search-wrap" onSubmit={onSearch}>

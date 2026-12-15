@@ -53,9 +53,9 @@ function LoginForm() {
       <div className="auth-card glass">
         <div className="brand" style={{ marginBottom: 18 }}>
           <span className="brand-dot" />
-          <span>Souvenirs du Monde</span>
+          <span className="brand-name">GPGraff</span>
         </div>
-        <h1>Souvenirs du Monde</h1>
+        <h1>GPGraff</h1>
         <p className="sub">Explorez la Terre, déposez vos souvenirs et partagez-les en toute sécurité.</p>
 
         {mode === "home" ? (

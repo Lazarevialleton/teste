@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -67,6 +68,16 @@ label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px
   padding: 10px 14px; border-radius: 14px;
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.3px; }
+.brand-name {
+  font-family: "Permanent Marker", "Marker Felt", "Comic Sans MS", cursive;
+  font-size: 1.4rem;
+  letter-spacing: 1px;
+  color: #f8fafc;
+  text-shadow: 2px 2px 0 #7c3aed, -1px -1px 0 #22d3ee, 3px 4px 10px rgba(0,0,0,0.5);
+  transform: skew(-6deg) rotate(-2deg);
+  display: inline-block;
+  line-height: 1;
+}
 .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: #7dd3fc; box-shadow: 0 0 18px #7dd3fc; }
 .search-wrap { position: relative; width: min(520px, 45vw); }
 .search-input { width: 100%; padding-left: 38px; background: rgba(5,8,20,0.6); }

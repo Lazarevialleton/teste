@@ -3,7 +3,7 @@ import "./globals.css";
 import AuthSessionGuard from "@/components/AuthSessionGuard";
 
 export const metadata: Metadata = {
-  title: "Souvenirs du Monde",
+  title: "GPGraff",
   description: "Déposez et explorez vos souvenirs sur un globe terrestre interactif.",
 };
 

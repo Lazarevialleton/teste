@@ -8,7 +8,7 @@ export default async function Home() {
       <main className="auth-page">
         <div className="starfield" />
         <div className="auth-card glass">
-          <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span>Souvenirs du Monde</span></div>
+          <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
           <h1>Configuration requise</h1>
           <p className="sub">Supabase n&apos;est pas encore configuré.</p>
           <ol className="muted" style={{ lineHeight: 1.8, paddingLeft: 18 }}>

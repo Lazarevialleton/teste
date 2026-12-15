@@ -25,7 +25,7 @@ export default function MyProfilePage() {
       <div className="page-inner">
         <div className="page-header">
           <div>
-            <div className="brand" style={{ marginBottom: 10 }}><span className="brand-dot" /><span>Souvenirs du Monde</span></div>
+            <div className="brand" style={{ marginBottom: 10 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
             <h1 className="page-title">Mon profil</h1>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
