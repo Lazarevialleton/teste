@@ -32,15 +32,56 @@ label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px
 
 .app-shell { position: relative; width: 100vw; height: 100vh; background: radial-gradient(ellipse at top, #101a35 0%, #050814 55%, #02040a 100%); overflow: hidden; }
 .starfield {
-  position: absolute; inset: 0; pointer-events: none;
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
   background-image:
     radial-gradient(2px 2px at 20px 30px, #fff, rgba(0,0,0,0)),
     radial-gradient(1px 1px at 90px 120px, #dbeafe, rgba(0,0,0,0)),
     radial-gradient(1px 1px at 160px 70px, #fff, rgba(0,0,0,0)),
     radial-gradient(2px 2px at 240px 180px, #c7d2fe, rgba(0,0,0,0)),
-    radial-gradient(1px 1px at 320px 40px, #fff, rgba(0,0,0,0));
+    radial-gradient(1px 1px at 320px 40px, #fff, rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 60px 200px, #fff, rgba(0,0,0,0)),
+    radial-gradient(1.5px 1.5px at 280px 100px, #e0e7ff, rgba(0,0,0,0));
   background-size: 360px 220px;
+  opacity: 0.8;
+}
+.shooting-can {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  opacity: 0;
+  transform: rotate(var(--rot, -16deg)) scale(var(--scale, 1));
+  animation: can-fly linear infinite;
+  filter: drop-shadow(0 0 6px currentColor);
+  will-change: transform, opacity;
+}
+.can-trail {
+  width: 90px;
+  height: 3px;
+  border-radius: 999px;
+  margin-right: -6px;
   opacity: 0.7;
+  filter: blur(1px);
+}
+.can-shake {
+  display: inline-block;
+  animation: can-shake 0.18s ease-in-out infinite alternate;
+  transform-origin: center;
+}
+.spray-mist circle { animation: mist 0.5s ease-out infinite alternate; }
+@keyframes can-fly {
+  0%   { opacity: 0; transform: translate3d(0,0,0) rotate(var(--rot,-16deg)) scale(var(--scale,1)); }
+  5%   { opacity: 0.95; }
+  70%  { opacity: 0.85; }
+  100% { opacity: 0; transform: translate3d(55vw, 32vh, 0) rotate(var(--rot,-16deg)) scale(var(--scale,1)); }
+}
+@keyframes can-shake {
+  from { transform: rotate(-4deg) translateY(-1px); }
+  to   { transform: rotate(5deg) translateY(1px); }
+}
+@keyframes mist {
+  from { transform: translate(0,0) scale(1); opacity: 0.8; }
+  to   { transform: translate(-4px,-3px) scale(1.6); opacity: 0.2; }
 }
 .glass {
   background: var(--panel);
@@ -72,11 +113,28 @@ label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px
   font-family: "Permanent Marker", "Marker Felt", "Comic Sans MS", cursive;
   font-size: 1.4rem;
   letter-spacing: 1px;
-  color: #f8fafc;
-  text-shadow: 2px 2px 0 #7c3aed, -1px -1px 0 #22d3ee, 3px 4px 10px rgba(0,0,0,0.5);
-  transform: skew(-6deg) rotate(-2deg);
+  color: #f5f7ff;
+  -webkit-text-stroke: 1.5px #0a0a0a;
+  paint-order: stroke fill;
+  text-shadow:
+    3px 3px 0 #7c3aed,
+    -2px -1px 0 #22d3ee,
+    4px 5px 0 rgba(0,0,0,0.55),
+    6px 8px 18px rgba(0,0,0,0.45);
+  transform: skew(-7deg) rotate(-3deg);
   display: inline-block;
   line-height: 1;
+  filter: drop-shadow(0 0 10px rgba(124,58,237,0.25));
+}
+.brand-name.hero {
+  font-size: clamp(3.2rem, 9vw, 5.6rem);
+  -webkit-text-stroke: 2.5px #0a0a0a;
+  text-shadow:
+    4px 4px 0 #7c3aed,
+    -3px -2px 0 #22d3ee,
+    6px 7px 0 rgba(0,0,0,0.6),
+    8px 12px 28px rgba(0,0,0,0.5);
+  margin: 6px 0 10px;
 }
 .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: #7dd3fc; box-shadow: 0 0 18px #7dd3fc; }
 .search-wrap { position: relative; width: min(520px, 45vw); }

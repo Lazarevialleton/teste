@@ -49,13 +49,9 @@ function LoginForm() {
 
   return (
     <main className="auth-page">
-      <div className="starfield" />
+      <Starfield />
       <div className="auth-card glass">
-        <div className="brand" style={{ marginBottom: 18 }}>
-          <span className="brand-dot" />
-          <span className="brand-name">GPGraff</span>
-        </div>
-        <h1>GPGraff</h1>
+        <div className="brand-name hero">GPGraff</div>
         <p className="sub">Explorez la Terre, déposez vos souvenirs et partagez-les en toute sécurité.</p>
 
         {mode === "home" ? (
@@ -105,9 +101,11 @@ function LoginForm() {
   );
 }
 
+import Starfield from "@/components/Starfield";
+
 export default function LoginPage() {
   return (
-    <Suspense fallback={<main className="auth-page"><div className="starfield" /></main>}>
+    <Suspense fallback={<main className="auth-page"><Starfield /></main>}>
       <LoginForm />
     </Suspense>
   );

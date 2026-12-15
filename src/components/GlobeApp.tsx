@@ -7,6 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { createClient } from "@/lib/supabase/client";
 import type { Memory } from "@/lib/types";
 import { LogOut, Search, Settings, User } from "lucide-react";
+import Starfield from "@/components/Starfield";
 import CreateMemoryPanel from "@/components/CreateMemoryPanel";
 import MemoryPanel from "@/components/MemoryPanel";
 
@@ -264,7 +265,7 @@ export default function GlobeApp() {
 
   return (
     <div className="app-shell">
-      <div className="starfield" style={{ opacity: 0.2 }} />
+      <Starfield />
 
       <header className="topbar glass">
         <div className="brand">

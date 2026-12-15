@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+import Starfield from "@/components/Starfield";
+
 export default function UpdatePasswordPage() {
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -28,7 +30,7 @@ export default function UpdatePasswordPage() {
 
   return (
     <main className="auth-page">
-      <div className="starfield" />
+      <Starfield />
       <div className="auth-card glass">
         <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span className="brand-name">GPGraff</span></div>
         <h1>Nouveau mot de passe</h1>
