@@ -146,3 +146,22 @@ label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px
   .side-controls { top: auto; bottom: 90px; transform: none; }
   .field-row { grid-template-columns: 1fr; }
 }
+
+/* Map / globe */
+.maplibregl-map { font-family: "Avenir Next", "Trebuchet MS", "Segoe UI", sans-serif; }
+.maplibregl-ctrl-attrib { background: rgba(5,8,20,0.6) !important; color: #9aa7c7 !important; }
+.maplibregl-ctrl-attrib a { color: #c4b5fd !important; }
+.memory-pin {
+  background: transparent; border: none; padding: 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  transform: translateY(-2px);
+}
+.memory-pin-label {
+  background: rgba(10,16,35,0.92); color: #eef2ff; font-size: 10px; font-weight: 700;
+  padding: 4px 8px; border-radius: 999px; white-space: nowrap; max-width: 160px;
+  overflow: hidden; text-overflow: ellipsis; border: 1px solid rgba(140,170,255,0.25);
+  box-shadow: 0 4px 14px rgba(0,0,0,.45);
+}
+.memory-pin-dot {
+  width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.8);
+}
