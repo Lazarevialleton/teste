@@ -1,11 +1,13 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Starfield from "@/components/Starfield";
 import LogoTag from "@/components/LogoTag";
 import FenceButton from "@/components/FenceButton";
+import PliersCursor from "@/components/PliersCursor";
+import { playSnip, playScribble } from "@/lib/sfx";
 
 function LoginForm() {
   const router = useRouter();
@@ -21,11 +23,24 @@ function LoginForm() {
   );
   const zoneRef = useRef<HTMLDivElement>(null);
   const [cursorMode, setCursorMode] = useState<"marker" | "pliers" | "">("");
+  const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
+  const [biting, setBiting] = useState(false);
+
+  useEffect(() => {
+    const down = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest("input,textarea")) { playScribble(); return; }
+      if (t.closest("[data-fence-button],button,a")) { playSnip(); setBiting(true); setTimeout(() => setBiting(false), 280); }
+    };
+    window.addEventListener("pointerdown", down);
+    return () => window.removeEventListener("pointerdown", down);
+  }, []);
 
   const onPointerMove = (e: React.PointerEvent) => {
     const root = zoneRef.current;
     if (!root) return;
     const x = e.clientX, y = e.clientY;
+    setCursorPos({ x, y });
     let bestInput = Infinity;
     let bestBtn = Infinity;
     root.querySelectorAll("input, textarea, [data-cursor='marker']").forEach((el) => {
@@ -60,6 +75,7 @@ function LoginForm() {
   return (
     <main className="auth-page">
       <Starfield />
+      {cursorMode === "pliers" && <PliersCursor x={cursorPos.x} y={cursorPos.y} biting={biting} />}
       <div
         ref={zoneRef}
         onPointerMove={onPointerMove}

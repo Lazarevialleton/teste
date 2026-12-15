@@ -2,20 +2,21 @@
 
 import { useEffect, useState } from "react";
 
-type CanDef = { left: string; top: string; color: string; delay: string; dur: string; rot: number; scale: number; drift: number };
+type CanDef = { left: string; top: string; color: string; delay: string; dur: string; rot: number; scale: number; drift: number; ease: string };
 
 const COLORS = ["#ff4fd8", "#7dd3fc", "#a3ff12", "#fbbf24", "#c4b5fd", "#fb7185", "#34d399", "#ff7a00", "#60a5fa", "#f472b6"];
+const EASES = ["linear", "cubic-bezier(.2,.7,.2,1)", "cubic-bezier(.4,0,1,1)", "cubic-bezier(0,0,.2,1)", "cubic-bezier(.3,.1,.2,1)"];
 
 const BASE: CanDef[] = [
-  { left: "6%",  top: "10%", color: "#ff4fd8", delay: "0s",   dur: "8.8s",  rot: -18, scale: 1, drift: 28 },
-  { left: "72%", top: "8%",  color: "#7dd3fc", delay: "3.4s", dur: "10s",   rot: -12, scale: 0.9, drift: 22 },
-  { left: "28%", top: "26%", color: "#a3ff12", delay: "6.2s", dur: "8.2s",  rot: -22, scale: 0.85, drift: 34 },
-  { left: "78%", top: "38%", color: "#fbbf24", delay: "1.7s", dur: "11s",   rot: -15, scale: 1.05, drift: 26 },
-  { left: "10%", top: "54%", color: "#c4b5fd", delay: "8.1s", dur: "9.5s",  rot: -20, scale: 0.82, drift: 30 },
-  { left: "56%", top: "62%", color: "#fb7185", delay: "4.9s", dur: "9s",    rot: -14, scale: 0.95, drift: 24 },
-  { left: "88%", top: "72%", color: "#34d399", delay: "11.3s",dur: "11.5s", rot: -17, scale: 0.75, drift: 20 },
-  { left: "38%", top: "76%", color: "#ff7a00", delay: "2.6s", dur: "9.8s",  rot: -21, scale: 0.8, drift: 32 },
-  { left: "18%", top: "36%", color: "#60a5fa", delay: "13.5s",dur: "12s",   rot: -13, scale: 0.7, drift: 18 },
+  { left: "6%",  top: "10%", color: "#ff4fd8", delay: "0s",   dur: "8.8s",  rot: -18, scale: 1, drift: 28, ease: "linear" },
+  { left: "72%", top: "8%",  color: "#7dd3fc", delay: "3.4s", dur: "10s",   rot: -12, scale: 0.9, drift: 22, ease: "linear" },
+  { left: "28%", top: "26%", color: "#a3ff12", delay: "6.2s", dur: "8.2s",  rot: -22, scale: 0.85, drift: 34, ease: "linear" },
+  { left: "78%", top: "38%", color: "#fbbf24", delay: "1.7s", dur: "11s",   rot: -15, scale: 1.05, drift: 26, ease: "linear" },
+  { left: "10%", top: "54%", color: "#c4b5fd", delay: "8.1s", dur: "9.5s",  rot: -20, scale: 0.82, drift: 30, ease: "linear" },
+  { left: "56%", top: "62%", color: "#fb7185", delay: "4.9s", dur: "9s",    rot: -14, scale: 0.95, drift: 24, ease: "linear" },
+  { left: "88%", top: "72%", color: "#34d399", delay: "11.3s",dur: "11.5s", rot: -17, scale: 0.75, drift: 20, ease: "linear" },
+  { left: "38%", top: "76%", color: "#ff7a00", delay: "2.6s", dur: "9.8s",  rot: -21, scale: 0.8, drift: 32, ease: "linear" },
+  { left: "18%", top: "36%", color: "#60a5fa", delay: "13.5s",dur: "12s",   rot: -13, scale: 0.7, drift: 18, ease: "linear" },
 ];
 
 function Can({ color }: { color: string }) {
@@ -45,18 +46,18 @@ export default function Starfield({ showCans = true }: { showCans?: boolean }) {
   const [cans, setCans] = useState<CanDef[]>(BASE);
 
   useEffect(() => {
-    // randomize on mount so each visit feels different / less predictable
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
     setCans(BASE.map((c, i) => ({
       ...c,
-      left: `${rnd(2, 82).toFixed(1)}%`,
+      left: `${rnd(-4, 78).toFixed(1)}%`,
       top: `${rnd(4, 78).toFixed(1)}%`,
-      delay: `${rnd(0, 14).toFixed(2)}s`,
-      dur: `${rnd(7.5, 13.5).toFixed(2)}s`,
-      rot: -10 - rnd(0, 18),
+      delay: `${rnd(0, 16).toFixed(2)}s`,
+      dur: `${rnd(6.5, 14).toFixed(2)}s`,
+      rot: -12 - rnd(0, 14),
       scale: 0.65 + rnd(0, 0.45),
-      drift: rnd(18, 38),
+      drift: rnd(18, 40),
       color: COLORS[(i + Math.floor(rnd(0, COLORS.length))) % COLORS.length],
+      ease: EASES[Math.floor(rnd(0, EASES.length))],
     })));
   }, []);
 
@@ -72,12 +73,13 @@ export default function Starfield({ showCans = true }: { showCans?: boolean }) {
             color: c.color,
             animationDelay: c.delay,
             animationDuration: c.dur,
+            animationTimingFunction: c.ease,
             ["--rot" as any]: `${c.rot}deg`,
             ["--scale" as any]: c.scale,
             ["--drift" as any]: `${c.drift}vh`,
           }}
         >
-          <span className="can-shake">
+          <span className="can-body">
             <Can color={c.color} />
             <span className="spray-jet" style={{ background: `linear-gradient(90deg, ${c.color}00 0%, ${c.color}55 18%, ${c.color}ff 72%, ${c.color} 100%)`, boxShadow: `0 0 10px ${c.color}, 0 0 24px ${c.color}88` }} />
             <span className="spray-mist-dot" style={{ background: c.color, left: -10, top: 5, animationDelay: "0s" }} />

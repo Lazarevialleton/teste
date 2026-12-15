@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import AuthSessionGuard from "@/components/AuthSessionGuard";
+import BackgroundMusic from "@/components/BackgroundMusic";
 
 export const metadata: Metadata = {
   title: "GPGraff",
@@ -14,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr">
-      <body><AuthSessionGuard />{children}</body>
+      <body><AuthSessionGuard /><BackgroundMusic />{children}</body>
     </html>
   );
 }
