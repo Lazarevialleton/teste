@@ -72,11 +72,21 @@ export default function GlobeApp() {
             attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
             maxzoom: 19,
           },
+          labels: {
+            type: "raster",
+            tiles: [
+              "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+            ],
+            tileSize: 256,
+            attribution: "© Esri",
+            maxzoom: 19,
+          },
         },
         layers: [
-          { id: "bg", type: "background", paint: { "background-color": "#050814" } },
-          { id: "bluemarble", type: "raster", source: "bluemarble", maxzoom: 7, paint: { "raster-saturation": -0.1, "raster-brightness-min": 0.65 } },
-          { id: "esri", type: "raster", source: "esri", minzoom: 5, paint: { "raster-fade-duration": 300, "raster-saturation": -0.05 } },
+          { id: "bg", type: "background", paint: { "background-color": "#040814" } },
+          { id: "bluemarble", type: "raster", source: "bluemarble", maxzoom: 7, paint: { "raster-saturation": 0.45, "raster-contrast": 0.2, "raster-brightness-min": 0.1, "raster-brightness-max": 1 } },
+          { id: "esri", type: "raster", source: "esri", minzoom: 5, paint: { "raster-fade-duration": 200, "raster-saturation": 0.05 } },
+          { id: "labels", type: "raster", source: "labels", minzoom: 2, paint: { "raster-fade-duration": 200, "raster-opacity": 0.95 } },
         ],
       },
       center: [2.35, 30],
@@ -87,21 +97,38 @@ export default function GlobeApp() {
       bearing: 0,
       attributionControl: false,
       dragRotate: true,
+      touchZoomRotate: true,
+      fadeDuration: 0,
+      renderWorldCopies: false,
+      maxTileCacheSize: 300,
     });
 
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    map.scrollZoom.disable();
+    map.on("wheel", (e: any) => {
+      const oe = e.originalEvent as WheelEvent;
+      if (!oe) return;
+      oe.preventDefault();
+      if (oe.ctrlKey) {
+        const delta = -oe.deltaY * 0.01;
+        map.easeTo({ zoom: map.getZoom() + delta, duration: 0, around: map.unproject([oe.offsetX, oe.offsetY]) });
+      } else {
+        map.panBy([oe.deltaX, oe.deltaY], { duration: 0 });
+      }
+    });
 
     map.on("style.load", () => {
       try { map.setProjection({ type: "globe" } as any); } catch {}
       setMapReady(true);
     });
+
     map.on("zoomend", () => setZoom(map.getZoom()));
 
     map.on("click", (e) => {
       const z = map.getZoom();
-      if (z < 8) {
-        setNotice("Zoomez davantage sur un lieu précis pour poser un souvenir.");
-        map.flyTo({ center: [e.lngLat.lng, e.lngLat.lat], zoom: Math.max(z + 3, 12), duration: 900 });
+      if (z < 12) {
+        setNotice("Zoomez encore plus près (rue/quartier) pour poser un souvenir.");
+        map.flyTo({ center: [e.lngLat.lng, e.lngLat.lat], zoom: Math.max(z + 2, 14), duration: 800 });
         setTimeout(() => setNotice(null), 2600);
         return;
       }
@@ -285,7 +312,7 @@ export default function GlobeApp() {
       </div>
 
       <div className="hint glass">
-        Explorez le globe, zoomez puis cliquez pour <strong style={{ color: "#e9efff" }}>poser un souvenir</strong>.
+        Survolez le globe, zoomez jusqu’au quartier puis cliquez pour <strong style={{ color: "#e9efff" }}>poser un souvenir</strong>.
         {notice && <div style={{ marginTop: 8, color: "#fcd34d" }}>{notice}</div>}
       </div>
 
