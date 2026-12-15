@@ -6,33 +6,59 @@ export async function GET(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
 
-  // RLS filtre déjà les souvenirs accessibles. On récupère une liste légère pour les pins.
   const { searchParams } = new URL(request.url);
   const mine = searchParams.get("mine") === "1";
   const liked = searchParams.get("liked") === "1";
+  const scope = searchParams.get("scope") || (mine ? "mine" : "all");
 
   if (liked) {
     const { data, error } = await supabase
       .from("likes")
-      .select("memory:memories(id,user_id,title,description,memory_date,latitude,longitude,visibility,created_at,author:profiles!memories_user_id_fkey(id,username,display_name,avatar_url))")
+      .select("memory:memories(id,user_id,title,description,memory_date,latitude,longitude,visibility,created_at,author:profiles!memories_user_id_fkey(id,username,display_name,avatar_url),memory_photos(id,storage_path,position))")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    const memories = (data || []).map((r: any) => r.memory).filter(Boolean);
+    const memories = await attachThumbs(supabase, (data || []).map((r: any) => r.memory).filter(Boolean));
     return NextResponse.json({ memories });
   }
 
   let query = supabase
     .from("memories")
-    .select("id,user_id,title,description,memory_date,latitude,longitude,visibility,created_at,author:profiles!memories_user_id_fkey(id,username,display_name,avatar_url)")
+    .select("id,user_id,title,description,memory_date,latitude,longitude,visibility,created_at,author:profiles!memories_user_id_fkey(id,username,display_name,avatar_url),memory_photos(id,storage_path,position)")
     .order("created_at", { ascending: false })
-    .limit(500);
+    .limit(800);
 
-  if (mine) query = query.eq("user_id", user.id);
+  if (scope === "mine") {
+    query = query.eq("user_id", user.id);
+  } else if (scope === "friends") {
+    const { data: fr } = await supabase
+      .from("friendships")
+      .select("requester_id,addressee_id")
+      .eq("status", "accepted")
+      .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`);
+    const ids = new Set<string>([user.id]);
+    (fr || []).forEach((f: any) => { ids.add(f.requester_id); ids.add(f.addressee_id); });
+    query = query.in("user_id", Array.from(ids));
+  }
+  // scope === "all" : RLS renvoie déjà tout ce qui est accessible (public + partagés + miens)
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  return NextResponse.json({ memories: data || [] });
+  const memories = await attachThumbs(supabase, data || []);
+  return NextResponse.json({ memories });
+}
+
+async function attachThumbs(supabase: any, memories: any[]) {
+  return Promise.all(memories.map(async (m) => {
+    const photos = (m.memory_photos || []).sort((a: any, b: any) => a.position - b.position);
+    const first = photos[0];
+    let thumb_url: string | null = null;
+    if (first?.storage_path) {
+      const { data } = await supabase.storage.from("memory-photos").createSignedUrl(first.storage_path, 3600);
+      thumb_url = data?.signedUrl || null;
+    }
+    return { ...m, thumb_url, photo_count: photos.length, memory_photos: undefined };
+  }));
 }
 
 export async function POST(request: NextRequest) {
@@ -57,10 +83,10 @@ export async function POST(request: NextRequest) {
   }
   if (!["public", "private"].includes(visibility)) return NextResponse.json({ error: "Visibilité invalide." }, { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(memory_date)) return NextResponse.json({ error: "Date invalide." }, { status: 400 });
-  if (photos.length > 10) return NextResponse.json({ error: "10 photos maximum." }, { status: 400 });
+  if (photos.length > 12) return NextResponse.json({ error: "12 photos maximum." }, { status: 400 });
   for (const p of photos) {
     if (!p.type.startsWith("image/")) return NextResponse.json({ error: "Seules les images sont autorisées." }, { status: 400 });
-    if (p.size > 8 * 1024 * 1024) return NextResponse.json({ error: "Chaque photo doit faire moins de 8 Mo." }, { status: 400 });
+    if (p.size > 10 * 1024 * 1024) return NextResponse.json({ error: "Chaque photo doit faire moins de 10 Mo." }, { status: 400 });
   }
 
   const { data: memory, error } = await supabase
@@ -79,7 +105,6 @@ export async function POST(request: NextRequest) {
 
   if (error || !memory) return NextResponse.json({ error: error?.message || "Erreur création." }, { status: 400 });
 
-  // partages (uniquement si privé)
   if (visibility === "private") {
     const validUsers = shareUsers.filter((id) => typeof id === "string" && id !== user.id);
     if (validUsers.length > 0) {
@@ -93,7 +118,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // upload photos
   for (let i = 0; i < photos.length; i++) {
     const file = photos[i];
     const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";

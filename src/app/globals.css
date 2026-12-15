@@ -165,3 +165,15 @@ label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px
 .memory-pin-dot {
   width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.8);
 }
+.memory-pin-frame {
+  width: 54px; height: 54px; border-radius: 12px; overflow: hidden;
+  border: 2px solid #7dd3fc; background: #0b1022; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+}
+.memory-pin-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.memory-pin-empty { display: grid; place-items: center; color: #9aa7c7; font-size: 18px; background: #111a33; }
+.memory-pin-cluster { position: relative; width: 58px; height: 58px; border-radius: 14px; overflow: hidden; border: 2px solid #c4b5fd; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.memory-pin-badge {
+  position: absolute; right: -2px; bottom: -2px; min-width: 22px; height: 22px;
+  border-radius: 999px; background: #7c3aed; color: #fff; font-size: 11px; font-weight: 700;
+  display: grid; place-items: center; padding: 0 4px; border: 2px solid #0b1022;
+}

@@ -5,13 +5,15 @@ import type { Memory, Comment } from "@/lib/types";
 import { Heart, Send, Trash2, X, Pencil, Flag, MessageCircle } from "lucide-react";
 
 export default function MemoryPanel({
-  memory, currentUserId, onClose, onChanged, onDeleted,
+  memory, currentUserId, onClose, onChanged, onDeleted, nearby, onOpenNearby,
 }: {
   memory: Memory & { comments_enabled?: boolean; comment_replies_enabled?: boolean; show_likes_count?: boolean };
   currentUserId: string | null;
   onClose: () => void;
   onChanged: () => void;
   onDeleted: () => void;
+  nearby?: Array<Memory & { dist?: number; thumb_url?: string | null }>;
+  onOpenNearby?: (m: Memory) => void;
 }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [body, setBody] = useState("");
@@ -225,6 +227,23 @@ export default function MemoryPanel({
             <button className="btn btn-primary" type="submit" disabled={loading || !body.trim()} aria-label="Envoyer"><Send size={16} /></button>
           </form>
         </>
+      )}
+
+      {nearby && nearby.length > 0 && (
+        <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+          <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Souvenirs à proximité</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {nearby.map((n) => (
+              <button key={n.id} className="btn" style={{ justifyContent: "flex-start", gap: 10, padding: 8 }} onClick={() => onOpenNearby?.(n)}>
+                {n.thumb_url ? <img src={n.thumb_url} alt="" style={{ width: 42, height: 42, objectFit: "cover", borderRadius: 8 }} /> : <div style={{ width: 42, height: 42, borderRadius: 8, background: "rgba(255,255,255,0.08)" }} />}
+                <div style={{ textAlign: "left", overflow: "hidden" }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{n.title}</div>
+                  <div className="muted" style={{ fontSize: 11 }}>{n.dist !== undefined ? `${n.dist < 1 ? Math.round(n.dist*1000)+" m" : n.dist.toFixed(1)+" km"}` : ""}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {lightbox && (

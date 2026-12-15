@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { X, ImagePlus, Camera } from "lucide-react";
 
 type Friend = { id: string; username: string; display_name: string | null };
 type Group = { id: string; name: string };
@@ -25,6 +25,14 @@ export default function CreateMemoryPanel({
     fetch("/api/friends?accepted=1").then(r => r.json()).then(d => setFriends(d.friends || [])).catch(() => {});
     fetch("/api/groups").then(r => r.json()).then(d => setGroups(d.groups || [])).catch(() => {});
   }, []);
+
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const next = [...files, ...Array.from(list).filter(f => f.type.startsWith("image/"))].slice(0, 12);
+    setFiles(next);
+  };
+
+  const removeFile = (idx: number) => setFiles(files.filter((_, i) => i !== idx));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,9 +82,28 @@ export default function CreateMemoryPanel({
         </div>
 
         <div className="field">
-          <label htmlFor="photos">Photos (vous pouvez en ajouter plusieurs)</label>
-          <input id="photos" type="file" accept="image/*" multiple capture="environment" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
-          {files.length > 0 && <p className="muted" style={{ fontSize: 12, marginTop: 6 }}>{files.length} photo(s) sélectionnée(s)</p>}
+          <label>Photos</label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+            <label className="btn btn-sm" style={{ cursor: "pointer" }}>
+              <ImagePlus size={15} /> Galerie / fichiers
+              <input type="file" accept="image/*" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} style={{ display: "none" }} />
+            </label>
+            <label className="btn btn-sm" style={{ cursor: "pointer" }}>
+              <Camera size={15} /> Prendre une photo
+              <input type="file" accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} style={{ display: "none" }} />
+            </label>
+          </div>
+          {files.length > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {files.map((f, i) => (
+                <div key={i} style={{ position: "relative" }}>
+                  <img src={URL.createObjectURL(f)} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 10, border: "1px solid rgba(255,255,255,0.15)" }} />
+                  <button type="button" onClick={() => removeFile(i)} style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: "50%", border: "none", background: "#fb7185", color: "#fff", cursor: "pointer", fontSize: 12 }}>×</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="muted" style={{ fontSize: 12, marginTop: 6 }}>{files.length}/12 photo(s)</p>
         </div>
 
         <div className="field">

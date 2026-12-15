@@ -11,6 +11,7 @@ import CreateMemoryPanel from "@/components/CreateMemoryPanel";
 import MemoryPanel from "@/components/MemoryPanel";
 
 type SearchResult = { display_name: string; lat: string; lon: string; boundingbox?: string[] };
+type MemoryLite = Memory & { thumb_url?: string | null; photo_count?: number };
 
 export default function GlobeApp() {
   const router = useRouter();
@@ -19,7 +20,7 @@ export default function GlobeApp() {
   const containerRef = useRef<HTMLDivElement>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
-  const [memories, setMemories] = useState<Memory[]>([]);
+  const [memories, setMemories] = useState<MemoryLite[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
   const [creatingAt, setCreatingAt] = useState<{ lat: number; lng: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -28,6 +29,8 @@ export default function GlobeApp() {
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [scope, setScope] = useState<"all" | "friends" | "mine">("all");
+  const [zoom, setZoom] = useState(1.6);
 
   useEffect(() => {
     if (!supabase) return;
@@ -35,11 +38,11 @@ export default function GlobeApp() {
   }, [supabase]);
 
   const loadMemories = useCallback(async () => {
-    const res = await fetch("/api/souvenirs", { cache: "no-store" });
+    const res = await fetch(`/api/souvenirs?scope=${scope}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
     setMemories(data.memories || []);
-  }, []);
+  }, [scope]);
 
   useEffect(() => { loadMemories(); }, [loadMemories]);
 
@@ -50,58 +53,56 @@ export default function GlobeApp() {
       container: containerRef.current,
       style: {
         version: 8,
-        glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
         sources: {
-          osm: {
+          bluemarble: {
             type: "raster",
-            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tiles: [
+              "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg",
+            ],
             tileSize: 256,
-            attribution: "© OpenStreetMap contributors",
+            attribution: "© EOX / Sentinel-2 cloudless",
+            maxzoom: 8,
+          },
+          esri: {
+            type: "raster",
+            tiles: [
+              "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            ],
+            tileSize: 256,
+            attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
             maxzoom: 19,
           },
         },
         layers: [
-          {
-            id: "background",
-            type: "background",
-            paint: { "background-color": "#050814" },
-          },
-          {
-            id: "osm",
-            type: "raster",
-            source: "osm",
-            paint: { "raster-saturation": -0.15, "raster-brightness-min": 0.75 },
-          },
+          { id: "bg", type: "background", paint: { "background-color": "#050814" } },
+          { id: "bluemarble", type: "raster", source: "bluemarble", maxzoom: 7, paint: { "raster-saturation": -0.1, "raster-brightness-min": 0.65 } },
+          { id: "esri", type: "raster", source: "esri", minzoom: 5, paint: { "raster-fade-duration": 300, "raster-saturation": -0.05 } },
         ],
       },
       center: [2.35, 30],
       zoom: 1.6,
-      maxZoom: 20,
+      maxZoom: 19,
       minZoom: 1,
       pitch: 0,
       bearing: 0,
       attributionControl: false,
       dragRotate: true,
-      pitchWithRotate: true,
     });
 
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
     map.on("style.load", () => {
-      try {
-        map.setProjection({ type: "globe" } as any);
-      } catch {
-        // fallback: mercator si globe non supporté
-      }
+      try { map.setProjection({ type: "globe" } as any); } catch {}
       setMapReady(true);
     });
+    map.on("zoomend", () => setZoom(map.getZoom()));
 
     map.on("click", (e) => {
-      const zoom = map.getZoom();
-      if (zoom < 10) {
-        setNotice("Zoomez davantage sur un lieu précis (rue/quartier) pour poser un souvenir.");
-        map.flyTo({ center: [e.lngLat.lng, e.lngLat.lat], zoom: Math.max(zoom + 3, 12), duration: 900 });
-        setTimeout(() => setNotice(null), 2800);
+      const z = map.getZoom();
+      if (z < 8) {
+        setNotice("Zoomez davantage sur un lieu précis pour poser un souvenir.");
+        map.flyTo({ center: [e.lngLat.lng, e.lngLat.lat], zoom: Math.max(z + 3, 12), duration: 900 });
+        setTimeout(() => setNotice(null), 2600);
         return;
       }
       setSelected(null);
@@ -118,38 +119,76 @@ export default function GlobeApp() {
     };
   }, []);
 
-  // Render memory markers
+  const clusters = useMemo(() => {
+    // group when zoomed out
+    if (zoom >= 8) {
+      return memories.map((m) => ({ key: m.id, lat: m.latitude, lng: m.longitude, items: [m], representative: m }));
+    }
+    const cell = (v: number, size: number) => Math.floor(v / size);
+    const size = zoom < 3 ? 18 : zoom < 5 ? 8 : zoom < 7 ? 3 : 1.2;
+    const map = new Map<string, MemoryLite[]>();
+    for (const m of memories) {
+      const k = `${cell(m.latitude, size)}:${cell(m.longitude, size)}`;
+      const arr = map.get(k) || [];
+      arr.push(m);
+      map.set(k, arr);
+    }
+    return Array.from(map.entries()).map(([k, items]) => {
+      const sorted = [...items].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+      const rep = sorted[0];
+      const lat = items.reduce((s, i) => s + i.latitude, 0) / items.length;
+      const lng = items.reduce((s, i) => s + i.longitude, 0) / items.length;
+      return { key: k, lat, lng, items: sorted, representative: rep };
+    });
+  }, [memories, zoom]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
-    memories.forEach((mem) => {
+    clusters.forEach((c) => {
       const el = document.createElement("button");
       el.className = "memory-pin";
-      el.title = mem.title;
-      const mine = mem.user_id === userId;
-      el.innerHTML = `<span class="memory-pin-label">${escapeHtml(mem.title)}</span><span class="memory-pin-dot" style="background:${mine ? "#a78bfa" : "#38bdf8"};box-shadow:0 0 0 3px rgba(255,255,255,.25),0 0 16px ${mine ? "#a78bfa" : "#38bdf8"}"></span>`;
+      const rep = c.representative;
+      const count = c.items.length;
+      const thumb = rep.thumb_url;
+      const mine = rep.user_id === userId;
+      el.innerHTML = count > 1
+        ? `<span class="memory-pin-cluster">${thumb ? `<img src="${thumb}" alt="" class="memory-pin-photo" />` : `<span class="memory-pin-photo memory-pin-empty"></span>`}<span class="memory-pin-badge">${count}</span></span>`
+        : `<span class="memory-pin-frame" style="border-color:${mine ? "#a78bfa" : "#7dd3fc"}">${thumb ? `<img src="${thumb}" alt="" class="memory-pin-photo" />` : `<span class="memory-pin-photo memory-pin-empty">📍</span>`}</span><span class="memory-pin-dot" style="background:${mine ? "#a78bfa" : "#38bdf8"}"></span>`;
       el.onclick = (ev) => {
         ev.stopPropagation();
-        openMemory(mem);
+        if (count === 1) openMemory(rep);
+        else {
+          map.flyTo({ center: [c.lng, c.lat], zoom: Math.min(map.getZoom() + 2.5, 14), duration: 700 });
+        }
       };
       const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
-        .setLngLat([mem.longitude, mem.latitude])
+        .setLngLat([c.lng, c.lat])
         .addTo(map);
       markersRef.current.push(marker);
     });
-  }, [memories, mapReady, userId]);
+  }, [clusters, mapReady, userId]);
 
-  const openMemory = async (mem: Memory) => {
+  const openMemory = async (mem: MemoryLite) => {
     const res = await fetch(`/api/souvenirs/${mem.id}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
     setShowCreate(false);
     setCreatingAt(null);
     setSelected(data.memory);
-    mapRef.current?.flyTo({ center: [mem.longitude, mem.latitude], zoom: Math.max(mapRef.current.getZoom(), 14), duration: 900 });
+    mapRef.current?.flyTo({ center: [mem.longitude, mem.latitude], zoom: Math.max(mapRef.current?.getZoom() || 10, 14), duration: 900 });
   };
+
+  const nearby = useMemo(() => {
+    if (!selected) return [];
+    return memories
+      .filter((m) => m.id !== selected.id)
+      .map((m) => ({ ...m, dist: haversine(selected.latitude, selected.longitude, m.latitude, m.longitude) }))
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, 6);
+  }, [selected, memories]);
 
   const onSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,18 +208,16 @@ export default function GlobeApp() {
   const goToResult = (r: SearchResult) => {
     const lat = parseFloat(r.lat);
     const lng = parseFloat(r.lon);
-    let zoom = 14;
+    let z = 14;
     if (r.boundingbox) {
       const [south, north, west, east] = r.boundingbox.map(parseFloat);
-      const latSpan = Math.max(0.001, Math.abs(north - south));
-      const lngSpan = Math.max(0.001, Math.abs(east - west));
-      const span = Math.max(latSpan, lngSpan);
-      zoom = Math.max(4, Math.min(18, Math.round(8 - Math.log2(span))));
-      // adresses précises => zoom rue
-      if (span < 0.01) zoom = 17;
-      else if (span < 0.05) zoom = 15;
+      const span = Math.max(Math.abs(north - south), Math.abs(east - west), 0.001);
+      z = Math.max(4, Math.min(18, Math.round(8 - Math.log2(span))));
+      if (span < 0.01) z = 17;
+      else if (span < 0.05) z = 15;
+      else if (span < 0.2) z = 13;
     }
-    mapRef.current?.flyTo({ center: [lng, lat], zoom, duration: 1400, essential: true });
+    mapRef.current?.flyTo({ center: [lng, lat], zoom: z, duration: 1400, essential: true });
     setResults([]);
     setQuery(r.display_name.split(",").slice(0, 3).join(","));
   };
@@ -200,7 +237,7 @@ export default function GlobeApp() {
 
   return (
     <div className="app-shell">
-      <div className="starfield" style={{ opacity: 0.25 }} />
+      <div className="starfield" style={{ opacity: 0.2 }} />
 
       <header className="topbar glass">
         <div className="brand">
@@ -227,7 +264,12 @@ export default function GlobeApp() {
           )}
         </form>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <select className="btn btn-sm" value={scope} onChange={(e) => setScope(e.target.value as any)} style={{ paddingRight: 8 }}>
+            <option value="all">Souvenirs publics</option>
+            <option value="friends">Moi + amis</option>
+            <option value="mine">Mes souvenirs</option>
+          </select>
           <button className="btn btn-sm" onClick={() => router.push("/profile")} title="Profil"><User size={16} /> <span className="hide-mobile">Profil</span></button>
           <button className="btn btn-sm" onClick={() => router.push("/settings")} title="Réglages"><Settings size={16} /></button>
           <button className="btn btn-sm btn-ghost" onClick={logout} title="Déconnexion"><LogOut size={16} /></button>
@@ -243,7 +285,7 @@ export default function GlobeApp() {
       </div>
 
       <div className="hint glass">
-        Explorez le globe, zoomez sur une rue puis cliquez pour <strong style={{ color: "#e9efff" }}>poser un souvenir</strong>.
+        Explorez le globe, zoomez puis cliquez pour <strong style={{ color: "#e9efff" }}>poser un souvenir</strong>.
         {notice && <div style={{ marginTop: 8, color: "#fcd34d" }}>{notice}</div>}
       </div>
 
@@ -261,8 +303,10 @@ export default function GlobeApp() {
           memory={selected}
           currentUserId={userId}
           onClose={() => setSelected(null)}
-          onChanged={() => { loadMemories(); if (selected) openMemory(selected); }}
+          onChanged={() => { loadMemories(); openMemory(selected); }}
           onDeleted={() => { setSelected(null); loadMemories(); }}
+          nearby={nearby}
+          onOpenNearby={(m) => openMemory(m as MemoryLite)}
         />
       )}
 
@@ -271,6 +315,11 @@ export default function GlobeApp() {
   );
 }
 
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
+
+function haversine(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
