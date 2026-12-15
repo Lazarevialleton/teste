@@ -55,9 +55,8 @@ export default function SignupPage() {
         <h1>Créer un compte</h1>
         <p className="sub">Une seule méthode : e-mail, pseudo unique et mot de passe.</p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
-          <div className="btn btn-primary" style={{ textAlign: "center", padding: "14px 10px", cursor: "default" }}>Créer un compte</div>
-          <Link href="/login" className="btn" style={{ textAlign: "center", padding: "14px 10px" }}>Se connecter</Link>
+        <div className="stack" style={{ marginBottom: 18 }}>
+          <Link href="/login" className="btn" style={{ textAlign: "center" }}>← Retour à l'accueil</Link>
         </div>
 
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}

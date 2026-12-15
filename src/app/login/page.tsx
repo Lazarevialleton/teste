@@ -9,6 +9,7 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next") || "/";
+  const [mode, setMode] = useState<"home" | "login">("home");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
@@ -54,33 +55,51 @@ function LoginForm() {
           <span className="brand-dot" />
           <span>Souvenirs du Monde</span>
         </div>
-        <h1>Bienvenue</h1>
-        <p className="sub">Explorez la Terre et gardez vos souvenirs.</p>
+        <h1>Souvenirs du Monde</h1>
+        <p className="sub">Explorez la Terre, déposez vos souvenirs et partagez-les en toute sécurité.</p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
-          <Link href="/signup" className="btn" style={{ textAlign: "center", padding: "14px 10px" }}>Créer un compte</Link>
-          <div className="btn btn-primary" style={{ textAlign: "center", padding: "14px 10px", cursor: "default" }}>Se connecter</div>
-        </div>
-
-        {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
-        <form className="stack" onSubmit={onSubmit}>
-          <div>
-            <label htmlFor="username">Pseudo</label>
-            <input id="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Votre pseudo" autoComplete="username" />
+        {mode === "home" ? (
+          <div className="stack" style={{ marginTop: 8 }}>
+            <button className="btn btn-primary" style={{ padding: "14px 16px", fontSize: 16 }} onClick={() => { setMode("login"); setError(null); }}>
+              Connexion
+            </button>
+            <Link href="/signup" className="btn" style={{ padding: "14px 16px", fontSize: 16, textAlign: "center" }}>
+              Créer un compte
+            </Link>
+            <Link href="/reset-password" className="btn" style={{ padding: "14px 16px", fontSize: 16, textAlign: "center" }}>
+              Mot de passe oublié ?
+            </Link>
           </div>
-          <div>
-            <label htmlFor="password">Mot de passe</label>
-            <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Votre mot de passe" autoComplete="current-password" />
-          </div>
-          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, color: "#cbd5e1" }}>
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            Rester connecté sur cet appareil
-          </label>
-          <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Connexion..." : "Se connecter"}</button>
-        </form>
-        <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>
-          <Link href="/reset-password" style={{ color: "#c4b5fd" }}>Mot de passe oublié ?</Link>
-        </p>
+        ) : (
+          <>
+            <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
+              <button className="btn btn-ghost" onClick={() => { setMode("home"); setError(null); }}>← Retour</button>
+            </div>
+            <h2 style={{ margin: "0 0 14px", fontSize: 22 }}>Connexion</h2>
+            {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
+            <form className="stack" onSubmit={onSubmit}>
+              <div>
+                <label htmlFor="username">Pseudo</label>
+                <input id="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Votre pseudo" autoComplete="username" />
+              </div>
+              <div>
+                <label htmlFor="password">Mot de passe</label>
+                <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Votre mot de passe" autoComplete="current-password" />
+              </div>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, color: "#cbd5e1" }}>
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                Rester connecté sur cet appareil
+              </label>
+              <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Connexion..." : "Se connecter"}</button>
+            </form>
+            <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>
+              <Link href="/reset-password" style={{ color: "#c4b5fd" }}>Mot de passe oublié ?</Link>
+            </p>
+            <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
+              Pas encore de compte ? <Link href="/signup" style={{ color: "#7dd3fc" }}>Créer un compte</Link>
+            </p>
+          </>
+        )}
       </div>
     </main>
   );
