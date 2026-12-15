@@ -40,21 +40,11 @@ export default function SignupPage() {
     });
     setLoading(false);
     if (error) {
-      setError(error.message.includes("already") ? "Ce pseudo ou cette adresse e-mail est déjà utilisé." : "Impossible de créer le compte.");
+      // message neutre pour ne pas révéler l'existence d'un compte
+      setError("Impossible de créer le compte. Vérifiez vos informations (adresse e-mail valide, pseudo disponible).");
       return;
     }
     setDone(true);
-  };
-
-  const oauth = async (provider: "google" | "apple") => {
-    setError(null);
-    let supabase;
-    try { supabase = createClient(); } catch { setError("Supabase non configuré (.env.local manquant)."); return; }
-    const origin = window.location.origin;
-    await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: `${origin}/auth/callback?next=/` },
-    });
   };
 
   return (
@@ -63,37 +53,36 @@ export default function SignupPage() {
       <div className="auth-card glass">
         <div className="brand" style={{ marginBottom: 18 }}><span className="brand-dot" /><span>Souvenirs du Monde</span></div>
         <h1>Créer un compte</h1>
-        <p className="sub">E-mail, pseudo unique et mot de passe sécurisé.</p>
+        <p className="sub">Une seule méthode : e-mail, pseudo unique et mot de passe.</p>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
+          <div className="btn btn-primary" style={{ textAlign: "center", padding: "14px 10px", cursor: "default" }}>Créer un compte</div>
+          <Link href="/login" className="btn" style={{ textAlign: "center", padding: "14px 10px" }}>Se connecter</Link>
+        </div>
+
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
         {done ? (
-          <div className="success">Inscription envoyée. Confirmez votre adresse e-mail via le lien reçu, puis connectez-vous avec votre pseudo.</div>
+          <div className="success">Inscription créée. Un e-mail de confirmation a été envoyé à votre adresse. Après vérification, connectez-vous avec votre pseudo et votre mot de passe.</div>
         ) : (
-          <>
-            <form className="stack" onSubmit={onSubmit}>
-              <div>
-                <label htmlFor="email">Adresse e-mail</label>
-                <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="vous@exemple.com" />
-              </div>
-              <div>
-                <label htmlFor="username">Pseudo unique</label>
-                <input id="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ex: lazare_21" />
-              </div>
-              <div>
-                <label htmlFor="password">Mot de passe sécurisé</label>
-                <input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8 caractères minimum" />
-              </div>
-              <div>
-                <label htmlFor="confirm">Confirmer le mot de passe</label>
-                <input id="confirm" type="password" required minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
-              </div>
-              <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Création..." : "Créer mon compte"}</button>
-            </form>
-            <div className="divider">ou</div>
-            <div className="stack">
-              <button className="btn" onClick={() => oauth("google")} type="button">Continuer avec Google</button>
-              <button className="btn" onClick={() => oauth("apple")} type="button">Continuer avec Apple</button>
+          <form className="stack" onSubmit={onSubmit}>
+            <div>
+              <label htmlFor="email">Adresse e-mail</label>
+              <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="vous@exemple.com" />
             </div>
-          </>
+            <div>
+              <label htmlFor="username">Pseudo unique</label>
+              <input id="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ex: lazare_21" />
+            </div>
+            <div>
+              <label htmlFor="password">Mot de passe sécurisé</label>
+              <input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8 caractères minimum" />
+            </div>
+            <div>
+              <label htmlFor="confirm">Confirmer le mot de passe</label>
+              <input id="confirm" type="password" required minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+            </div>
+            <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Création..." : "Créer mon compte"}</button>
+          </form>
         )}
         <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>Déjà un compte ? <Link href="/login" style={{ color: "#7dd3fc" }}>Se connecter</Link></p>
       </div>

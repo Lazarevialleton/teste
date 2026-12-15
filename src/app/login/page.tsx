@@ -11,6 +11,7 @@ function LoginForm() {
   const next = params.get("next") || "/";
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     params.get("error") ? "Échec de l'authentification. Réessayez." : null
@@ -35,20 +36,14 @@ function LoginForm() {
       setError("Pseudo ou mot de passe incorrect.");
       return;
     }
+    if (remember) {
+      localStorage.setItem("sdm_remember", "1");
+    } else {
+      localStorage.removeItem("sdm_remember");
+      sessionStorage.setItem("sdm_session", "1");
+    }
     router.push(next);
     router.refresh();
-  };
-
-  const oauth = async (provider: "google" | "apple") => {
-    setError(null);
-    let supabase;
-    try { supabase = createClient(); } catch { setError("Supabase non configuré (.env.local manquant)."); return; }
-    const origin = window.location.origin;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
-    });
-    if (error) setError("Impossible de démarrer la connexion OAuth.");
   };
 
   return (
@@ -59,8 +54,14 @@ function LoginForm() {
           <span className="brand-dot" />
           <span>Souvenirs du Monde</span>
         </div>
-        <h1>Connexion</h1>
-        <p className="sub">Connectez-vous avec votre pseudo et votre mot de passe.</p>
+        <h1>Bienvenue</h1>
+        <p className="sub">Explorez la Terre et gardez vos souvenirs.</p>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
+          <Link href="/signup" className="btn" style={{ textAlign: "center", padding: "14px 10px" }}>Créer un compte</Link>
+          <div className="btn btn-primary" style={{ textAlign: "center", padding: "14px 10px", cursor: "default" }}>Se connecter</div>
+        </div>
+
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
         <form className="stack" onSubmit={onSubmit}>
           <div>
@@ -71,18 +72,14 @@ function LoginForm() {
             <label htmlFor="password">Mot de passe</label>
             <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Votre mot de passe" autoComplete="current-password" />
           </div>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, color: "#cbd5e1" }}>
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            Rester connecté sur cet appareil
+          </label>
           <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Connexion..." : "Se connecter"}</button>
         </form>
-        <div className="divider">ou</div>
-        <div className="stack">
-          <button className="btn" onClick={() => oauth("google")} type="button">Continuer avec Google</button>
-          <button className="btn" onClick={() => oauth("apple")} type="button">Continuer avec Apple</button>
-        </div>
         <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>
           <Link href="/reset-password" style={{ color: "#c4b5fd" }}>Mot de passe oublié ?</Link>
-        </p>
-        <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-          Pas encore de compte ? <Link href="/signup" style={{ color: "#7dd3fc" }}>Créer un compte</Link>
         </p>
       </div>
     </main>
