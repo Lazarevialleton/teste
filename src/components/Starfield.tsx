@@ -1,14 +1,15 @@
 "use client";
 
 const CANS = [
-  { left: "6%",  top: "10%", color: "#ff4fd8", delay: "0s",   dur: "7.5s", rot: -18, scale: 1 },
-  { left: "68%", top: "7%",  color: "#7dd3fc", delay: "2.2s", dur: "8.5s", rot: -12, scale: 0.9 },
-  { left: "32%", top: "26%", color: "#a3ff12", delay: "4.5s", dur: "7.8s", rot: -22, scale: 0.85 },
-  { left: "80%", top: "34%", color: "#fbbf24", delay: "1s",   dur: "9.2s", rot: -15, scale: 1.05 },
-  { left: "12%", top: "54%", color: "#c4b5fd", delay: "5.5s", dur: "8.8s", rot: -20, scale: 0.8 },
-  { left: "52%", top: "62%", color: "#fb7185", delay: "3.2s", dur: "8s",   rot: -16, scale: 0.95 },
-  { left: "86%", top: "72%", color: "#34d399", delay: "6.5s", dur: "9.8s", rot: -14, scale: 0.75 },
-  { left: "42%", top: "78%", color: "#ff7a00", delay: "1.8s", dur: "8.2s", rot: -19, scale: 0.8 },
+  { left: "4%",  top: "8%",  color: "#ff4fd8", delay: "0s",    dur: "8.6s", rot: -18, scale: 1 },
+  { left: "72%", top: "6%",  color: "#7dd3fc", delay: "3.4s",  dur: "9.8s", rot: -12, scale: 0.9 },
+  { left: "28%", top: "24%", color: "#a3ff12", delay: "6.2s",  dur: "7.9s", rot: -24, scale: 0.85 },
+  { left: "78%", top: "38%", color: "#fbbf24", delay: "1.7s",  dur: "10.5s",rot: -15, scale: 1.05 },
+  { left: "10%", top: "52%", color: "#c4b5fd", delay: "8.1s",  dur: "9.2s", rot: -20, scale: 0.82 },
+  { left: "56%", top: "60%", color: "#fb7185", delay: "4.9s",  dur: "8.8s", rot: -14, scale: 0.95 },
+  { left: "88%", top: "74%", color: "#34d399", delay: "11.3s", dur: "10.8s",rot: -17, scale: 0.75 },
+  { left: "38%", top: "76%", color: "#ff7a00", delay: "2.6s",  dur: "9.4s", rot: -21, scale: 0.8 },
+  { left: "18%", top: "36%", color: "#60a5fa", delay: "13.5s", dur: "11.2s",rot: -13, scale: 0.7 },
 ];
 
 function Can({ color }: { color: string }) {
@@ -59,10 +60,11 @@ export default function Starfield({ showCans = true }: { showCans?: boolean }) {
           <span className="can-shake">
             <Can color={c.color} />
             {/* paint spray from nozzle */}
-            <span className="spray-jet" style={{ background: `linear-gradient(90deg, ${c.color}00 0%, ${c.color}cc 30%, ${c.color}ff 70%, ${c.color}ff 100%)`, boxShadow: `0 0 10px ${c.color}, 0 0 22px ${c.color}` }} />
-            <span className="spray-mist-dot" style={{ background: c.color, left: -18, top: 2 }} />
-            <span className="spray-mist-dot" style={{ background: c.color, left: -30, top: -2, animationDelay: ".1s", width: 3, height: 3 }} />
-            <span className="spray-mist-dot" style={{ background: c.color, left: -10, top: 6, animationDelay: ".2s", width: 2, height: 2 }} />
+            <span className="spray-jet" style={{ background: `linear-gradient(90deg, ${c.color}00 0%, ${c.color}66 18%, ${c.color}ff 70%, ${c.color} 100%)`, boxShadow: `0 0 10px ${c.color}, 0 0 24px ${c.color}88` }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -10, top: 5, animationDelay: "0s" }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -22, top: 0, animationDelay: ".15s", width: 3, height: 3 }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -34, top: 9, animationDelay: ".3s", width: 2, height: 2 }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -48, top: 3, animationDelay: ".05s", width: 3, height: 3 }} />
           </span>
         </span>
       ))}

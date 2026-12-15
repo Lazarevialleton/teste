@@ -44,8 +44,8 @@ export default function FenceButton({ children, onAction, href, type = "button",
       <span className="fence-cut left" aria-hidden />
       <span className="fence-cut right" aria-hidden />
       <span className="plant p1" aria-hidden>🌿</span>
-      <span className="plant p2" aria-hidden>🍃</span>
-      <span className="plant p3" aria-hidden>🌱</span>
+      <span className="plant p2" aria-hidden>🌿</span>
+      <span className="plant p3" aria-hidden>🍃</span>
     </button>
   );
 }
