@@ -25,26 +25,33 @@ function noiseBurst(ctx: AudioContext, now: number, dur: number, freq: number, q
 export function playPlierCut() {
   const ctx = getCtx(); if (!ctx) return;
   const now = ctx.currentTime;
-  // metal clack
-  noiseBurst(ctx, now, 0.09, 3200, 4, 0.75, "bandpass");
+  // Transitoire métallique net - coup de cisaille
+  noiseBurst(ctx, now, 0.06, 3800, 5, 0.85, "bandpass");
+  // Corps métallique résonnant
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = "square";
-  osc.frequency.setValueAtTime(1800, now);
-  osc.frequency.exponentialRampToValueAtTime(220, now + 0.045);
-  g.gain.setValueAtTime(0.18, now);
-  g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+  osc.frequency.setValueAtTime(2200, now);
+  osc.frequency.exponentialRampToValueAtTime(180, now + 0.055);
+  g.gain.setValueAtTime(0.22, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
   osc.connect(g).connect(ctx.destination);
-  osc.start(now); osc.stop(now + 0.07);
-  // wire snap / ping
+  osc.start(now); osc.stop(now + 0.08);
+  // Snap de fil tendu - triangle descendant
   const o2 = ctx.createOscillator(); const g2 = ctx.createGain();
   o2.type = "triangle";
-  o2.frequency.setValueAtTime(3400, now + 0.015);
-  o2.frequency.exponentialRampToValueAtTime(900, now + 0.12);
-  g2.gain.setValueAtTime(0.0001, now); g2.gain.linearRampToValueAtTime(0.2, now + 0.018); g2.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-  o2.connect(g2).connect(ctx.destination); o2.start(now); o2.stop(now + 0.15);
-  // tail rattle
-  noiseBurst(ctx, now + 0.03, 0.08, 900, 1, 0.08, "highpass");
+  o2.frequency.setValueAtTime(2800, now + 0.01);
+  o2.frequency.exponentialRampToValueAtTime(350, now + 0.09);
+  g2.gain.setValueAtTime(0.0001, now); g2.gain.linearRampToValueAtTime(0.25, now + 0.012); g2.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+  o2.connect(g2).connect(ctx.destination); o2.start(now); o2.stop(now + 0.12);
+  // Résonance grave - le "clac" final
+  const o3 = ctx.createOscillator(); const g3 = ctx.createGain();
+  o3.type = "sine";
+  o3.frequency.setValueAtTime(80, now + 0.02);
+  g3.gain.setValueAtTime(0.0001, now + 0.02); g3.gain.linearRampToValueAtTime(0.15, now + 0.025); g3.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  o3.connect(g3).connect(ctx.destination); o3.start(now + 0.02); o3.stop(now + 0.2);
+  // Queue métallique
+  noiseBurst(ctx, now + 0.025, 0.07, 1200, 1.5, 0.1, "highpass");
 }
 
 export function playFenceCut() { playPlierCut(); }

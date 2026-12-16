@@ -7,7 +7,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { createClient } from "@/lib/supabase/client";
 import type { Memory } from "@/lib/types";
-import { LogOut, Search, Settings, User, Users, Newspaper } from "lucide-react";
+import { LogOut, Search, Settings, User, Users, Newspaper, Menu, X, Compass } from "lucide-react";
 import Starfield from "@/components/Starfield";
 import CreateMemoryPanel from "@/components/CreateMemoryPanel";
 import MemoryPanel from "@/components/MemoryPanel";
@@ -35,6 +35,7 @@ export default function GlobeApp() {
   const [scope, setScope] = useState<"all" | "friends" | "mine">("all");
   const [zoom, setZoom] = useState(1.6);
   const [searchOpen, setSearchOpen] = useState(false);
+    const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -151,7 +152,6 @@ export default function GlobeApp() {
   }, []);
 
   const clusters = useMemo(() => {
-    // group when zoomed out
     if (zoom >= 8) {
       return memories.map((m) => ({ key: m.id, lat: m.latitude, lng: m.longitude, items: [m], representative: m }));
     }
@@ -178,7 +178,16 @@ export default function GlobeApp() {
     if (!map || !mapReady) return;
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
-    clusters.forEach((c) => {
+    let visibleClusters = clusters;
+    if (zoom < 3 && map) {
+      const center = map.getCenter();
+      visibleClusters = clusters.filter((c) => {
+        const dx = c.lng - center.lng;
+        const dy = c.lat - center.lat;
+        return dx * dx + dy * dy < 180 * 180;
+      });
+    }
+    visibleClusters.forEach((c) => {
       const el = document.createElement("button");
       el.className = "memory-pin";
       const rep = c.representative;
@@ -201,7 +210,7 @@ export default function GlobeApp() {
         .addTo(map);
       markersRef.current.push(marker);
     });
-  }, [clusters, mapReady, userId]);
+  }, [clusters, mapReady, userId, zoom]);
 
   const openMemory = async (mem: MemoryLite, feedItems?: MemoryLite[]) => {
     const res = await fetch(`/api/souvenirs/${mem.id}`, { cache: "no-store" });
@@ -213,7 +222,6 @@ export default function GlobeApp() {
     if (feedItems && feedItems.length > 0) {
       setFeed(feedItems);
     } else {
-      // include nearby for feed context
       const near = memories
         .filter((m) => m.id !== mem.id)
         .map((m) => ({ ...m, dist: haversine(mem.latitude, mem.longitude, m.latitude, m.longitude) }))
@@ -284,11 +292,14 @@ export default function GlobeApp() {
     router.refresh();
   };
 
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 800;
+
   return (
     <div className="app-shell">
       <Starfield impacts={zoom < 3.2} />
 
-      <header className="topbar glass">
+      {/* Topbar - Desktop: hidden, shows on hover top. Mobile: hamburger menu */}
+      <header className={`topbar glass ${isMobile ? "visible" : ""} ${mobileDrawerOpen ? "drawer-open" : ""}`}>
         <div className="brand">
           <span className="brand-dot" />
           <LogoTag />
@@ -320,11 +331,12 @@ export default function GlobeApp() {
           )}
         </div>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        {/* Desktop actions */}
+        <div className="topbar-actions" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <select className="btn btn-sm" value={scope} onChange={(e) => setScope(e.target.value as any)} style={{ paddingRight: 8 }}>
             <option value="all">Publics</option>
             <option value="friends">Moi + amis</option>
-            <option value="mine">Mes souvenirs</option>
+            <option value="mine">Mes arts</option>
           </select>
           <button className="btn btn-sm" onClick={() => router.push("/feed")} title="Fil d'actu"><Newspaper size={16} /> <span className="hide-mobile">Fil</span></button>
           <button className="btn btn-sm" onClick={() => router.push("/social")} title="Amis"><Users size={16} /> <span className="hide-mobile">Amis</span></button>
@@ -332,18 +344,53 @@ export default function GlobeApp() {
           <button className="btn btn-sm" onClick={() => router.push("/settings")} title="Réglages"><Settings size={16} /></button>
           <button className="btn btn-sm btn-ghost" onClick={logout} title="Déconnexion"><LogOut size={16} /></button>
         </div>
+
+        {/* Mobile hamburger */}
+        <button className="mobile-menu-btn" onClick={() => setMobileDrawerOpen(!mobileDrawerOpen)} aria-label={mobileDrawerOpen ? "Fermer le menu" : "Ouvrir le menu"}>
+          {mobileDrawerOpen ? <X size={24} /> : <Menu size={24} />}
+        </button>
       </header>
+
+      {/* Mobile drawer */}
+      {mobileDrawerOpen && (
+        <div className="mobile-drawer glass" onClick={() => setMobileDrawerOpen(false)}>
+          <div className="mobile-drawer-content" onClick={(e) => e.stopPropagation()}>
+            <div className="mobile-drawer-header">
+              <LogoTag />
+              <button onClick={() => setMobileDrawerOpen(false)} aria-label="Fermer"><X size={24} /></button>
+            </div>
+            <div className="mobile-drawer-section">
+              <label className="mobile-drawer-label">Filtre</label>
+              <select className="mobile-drawer-select" value={scope} onChange={(e) => { setScope(e.target.value as any); setMobileDrawerOpen(false); }}>
+                <option value="all">Publics</option>
+                <option value="friends">Moi + amis</option>
+                <option value="mine">Mes arts</option>
+              </select>
+            </div>
+            <div className="mobile-drawer-section">
+              <button className="mobile-drawer-btn" onClick={() => { router.push("/feed"); setMobileDrawerOpen(false); }}><Newspaper size={20} /> Fil d'actu</button>
+              <button className="mobile-drawer-btn" onClick={() => { router.push("/social"); setMobileDrawerOpen(false); }}><Users size={20} /> Amis</button>
+              <button className="mobile-drawer-btn" onClick={() => { router.push("/profile"); setMobileDrawerOpen(false); }}><User size={20} /> Profil</button>
+              <button className="mobile-drawer-btn" onClick={() => { router.push("/settings"); setMobileDrawerOpen(false); }}><Settings size={20} /> Réglages</button>
+              <button className="mobile-drawer-btn mobile-drawer-btn-danger" onClick={() => { logout(); setMobileDrawerOpen(false); }}><LogOut size={20} /> Déconnexion</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div ref={containerRef} style={{ position: "absolute", inset: 0, zIndex: 1 }} />
 
-      <div className="side-controls">
-        <button className="compass glass" onClick={resetNorth} title="Réorienter le nord vers le haut">
-          N<span>nord</span>
-        </button>
-      </div>
+      {/* Desktop side controls (compass only on desktop) */}
+      {!isMobile && (
+        <div className="side-controls">
+          <button className="compass glass" onClick={resetNorth} title="Réorienter le nord vers le haut">
+            <Compass size={20} /><span>nord</span>
+          </button>
+        </div>
+      )}
 
       <div className="hint glass">
-        Survolez le globe, zoomez jusqu’au quartier puis cliquez pour <strong style={{ color: "#e9efff" }}>poser ton art</strong>.
+        Survolez le globe, zoomez jusqu'au quartier puis cliquez pour <strong style={{ color: "#e9efff" }}>poser ton art</strong>.
         {notice && <div style={{ marginTop: 8, color: "#fcd34d" }}>{notice}</div>}
       </div>
 
@@ -366,6 +413,7 @@ export default function GlobeApp() {
           nearby={nearby}
           onOpenNearby={(m) => openMemory(m as MemoryLite)}
           feed={feed.filter((m) => m.id !== selected.id)}
+          onBackToMap={() => { setSelected(null); setFeed([]); }}
         />
       )}
 
@@ -373,7 +421,6 @@ export default function GlobeApp() {
     </div>
   );
 }
-
 
 function haversine(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371;

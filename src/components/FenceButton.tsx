@@ -23,7 +23,7 @@ export default function FenceButton({ children, onAction, href, type = "button",
     setPhase("grabbing");
     await wait(420);
     setPhase("opening");
-    await wait(320);
+    // Navigation immédiate pour éviter la latence perçue
     if (href) router.push(href);
     else if (onAction) await onAction();
     setTimeout(() => setPhase("idle"), 500);

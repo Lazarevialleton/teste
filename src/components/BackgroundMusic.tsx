@@ -5,31 +5,44 @@ import { Volume2, VolumeX } from "lucide-react";
 
 const STORAGE_KEY = "gpg_music_wanted";
 
+// AudioContext partagé avec sfx.ts
+let sharedAudioContext: AudioContext | null = null;
+function getSharedAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!sharedAudioContext || sharedAudioContext.state === "closed") sharedAudioContext = new Ctx();
+  return sharedAudioContext;
+}
+
 export default function BackgroundMusic({ src = "/ambiance.mp3" }: { src?: string }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [wanted, setWanted] = useState(true);
+  const unlockRef = useRef<() => void>();
 
   useEffect(() => {
     try { setWanted(localStorage.getItem(STORAGE_KEY) !== "0"); } catch {}
   }, []);
 
-  const unlock = useCallback(async () => {
+  const tryPlay = useCallback(async () => {
     const a = audioRef.current;
     if (!a) return;
-    if (typeof window !== "undefined") {
-      try { if (localStorage.getItem(STORAGE_KEY) === "0") return; } catch {}
-    }
+    if (!wanted) return;
     try {
+      const actx = getSharedAudioContext();
+      if (actx && actx.state === "suspended") await actx.resume();
       await a.play();
       setPlaying(true);
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-      window.removeEventListener("touchstart", unlock);
+      if (unlockRef.current) {
+        window.removeEventListener("pointerdown", unlockRef.current);
+        window.removeEventListener("visibilitychange", unlockRef.current);
+        unlockRef.current = undefined;
+      }
     } catch {
       setPlaying(false);
     }
-  }, []);
+  }, [wanted]);
 
   useEffect(() => {
     const a = new Audio(src);
@@ -41,24 +54,23 @@ export default function BackgroundMusic({ src = "/ambiance.mp3" }: { src?: strin
 
     a.play().then(() => {
       setPlaying(true);
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-      window.removeEventListener("touchstart", unlock);
     }).catch(() => {
       setPlaying(false);
-      window.addEventListener("pointerdown", unlock, { capture: true });
-      window.addEventListener("keydown", unlock, { capture: true });
-      window.addEventListener("touchstart", unlock, { capture: true });
+      const unlock = () => tryPlay();
+      unlockRef.current = unlock;
+      window.addEventListener("pointerdown", unlock, { passive: true });
+      window.addEventListener("visibilitychange", unlock, { passive: true });
     });
 
     return () => {
       a.pause();
       audioRef.current = null;
-      window.removeEventListener("pointerdown", unlock, { capture: true } as EventListenerOptions);
-      window.removeEventListener("keydown", unlock, { capture: true } as EventListenerOptions);
-      window.removeEventListener("touchstart", unlock, { capture: true } as EventListenerOptions);
+      if (unlockRef.current) {
+        window.removeEventListener("pointerdown", unlockRef.current);
+        window.removeEventListener("visibilitychange", unlockRef.current);
+      }
     };
-  }, [src, unlock]);
+  }, [src, tryPlay]);
 
   const toggle = async () => {
     const a = audioRef.current;
@@ -72,7 +84,7 @@ export default function BackgroundMusic({ src = "/ambiance.mp3" }: { src?: strin
     }
     setWanted(true);
     try { localStorage.setItem(STORAGE_KEY, "1"); } catch {}
-    try { await a.play(); setPlaying(true); } catch { setPlaying(false); }
+    await tryPlay();
   };
 
   return (
@@ -84,7 +96,7 @@ export default function BackgroundMusic({ src = "/ambiance.mp3" }: { src?: strin
       style={{ position: "fixed", left: 16, bottom: "calc(16px + env(safe-area-inset-bottom))", zIndex: 60, borderRadius: 999, padding: "10px 12px" }}
       aria-label={playing ? "Couper la musique" : "Lancer la musique"}
       aria-pressed={playing}
-      title={playing ? "Couper la musique" : "Lancer la musique (ou cliquez n’importe où)"}
+      title={playing ? "Couper la musique" : "Lancer la musique (ou cliquez n'importe où)"}
     >
       {playing ? <Volume2 size={16} /> : <VolumeX size={16} />}
       <span style={{ fontSize: 12 }}>Musique</span>

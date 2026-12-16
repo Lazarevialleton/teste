@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { playSprayDone, playSprayStart, playUiClick } from "@/lib/sfx";
+import { playUiClick } from "@/lib/sfx";
 
 type Props = {
   memoryId: string;
@@ -27,6 +27,12 @@ export default function LikeHeart({ memoryId, initialLiked = false, initialCount
 
   const toggle = async () => {
     if (phase === "painting") return;
+    
+    // Vibration mobile
+    if (/iPhone|Android|Mobile/i.test(navigator.userAgent)) {
+      try { navigator.vibrate?.([30, 20, 30]); } catch {}
+    }
+
     if (liked) {
       playUiClick("soft");
       const prevLiked = liked, prevCount = count;
@@ -43,13 +49,11 @@ export default function LikeHeart({ memoryId, initialLiked = false, initialCount
     }
 
     setPhase("painting");
-    playSprayStart();
     setLiked(true);
     setCount((c) => (c === null ? c : c + 1));
     onChanged?.(true, count === null ? null : count + 1);
 
     timer.current = setTimeout(async () => {
-      playSprayDone();
       setPhase("idle");
       const r = await fetch(`/api/souvenirs/${memoryId}/like`, { method: "POST" });
       if (!r.ok) {

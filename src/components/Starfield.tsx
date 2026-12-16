@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 type CanDef = { left: string; top: string; color: string; delay: string; dur: string; rot: number; scale: number; drift: number; ease: string };
 type Impact = { id: number; x: number; y: number; color: string };
+type EarthCan = { id: number; x: number; y: number; color: string; scale: number; progress: number; delay: string };
 
 const COLORS = ["#ff4fd8", "#7dd3fc", "#a3ff12", "#fbbf24", "#c4b5fd", "#fb7185", "#34d399", "#ff7a00", "#60a5fa", "#f472b6"];
-const EASES = ["linear", "linear", "linear", "cubic-bezier(.2,.8,.3,1)", "cubic-bezier(.4,0,1,.6)"];
 
 const BASE: CanDef[] = Array.from({ length: 9 }).map((_, i) => ({
   left: `${i * 9}%`, top: `${10 + i * 7}%`, color: COLORS[i % COLORS.length],
-  delay: `${i * 1.3}s`, dur: "9s", rot: -18, scale: 0.9, drift: 28, ease: "linear",
+  delay: `${i * 1.3}s`, dur: "8s", rot: -18, scale: 0.9, drift: 28, ease: "linear",
 }));
 
 function Can({ color }: { color: string }) {
@@ -36,9 +36,47 @@ function Can({ color }: { color: string }) {
   );
 }
 
+function EarthApproachingCan({ color, scale, progress }: { color: string; scale: number; progress: number }) {
+  const currentScale = 0.3 + (scale - 0.3) * progress;
+  const opacity = progress < 0.1 ? progress * 10 : progress > 0.9 ? (1 - progress) * 10 : 1;
+  const zIndex = Math.floor(50 + progress * 50);
+  return (
+    <span
+      style={{
+        position: "absolute",
+        left: "50%",
+        top: "50%",
+        transform: `translate(-50%, -50%) scale(${currentScale})`,
+        zIndex,
+        opacity,
+        pointerEvents: "none",
+        transition: "transform 0.1s linear, opacity 0.1s linear",
+      }}
+    >
+      <span className="can-body">
+        <Can color={color} />
+        <span
+          className="spray-jet"
+          style={{
+            background: `linear-gradient(90deg, ${color}00 0%, ${color}55 18%, ${color}ff 72%, ${color} 100%)`,
+            boxShadow: `0 0 10px ${color}, 0 0 24px ${color}88`,
+          }}
+        />
+        <span className="spray-mist-dot" style={{ background: color, left: -10, top: 5 }} />
+        <span className="spray-mist-dot" style={{ background: color, left: -24, top: 1, width: 3, height: 3 }} />
+        <span className="spray-mist-dot" style={{ background: color, left: -38, top: 9, width: 2, height: 2 }} />
+        <span className="spray-mist-dot" style={{ background: color, left: -52, top: 3, width: 3, height: 3 }} />
+      </span>
+    </span>
+  );
+}
+
 export default function Starfield({ showCans = true, impacts = false }: { showCans?: boolean; impacts?: boolean }) {
   const [cans, setCans] = useState<CanDef[]>(BASE);
   const [booms, setBooms] = useState<Impact[]>([]);
+  const [earthCans, setEarthCans] = useState<EarthCan[]>([]);
+  const [zoomAlert, setZoomAlert] = useState(false);
+  const lastWheelRef = useRef<number>(0);
 
   useEffect(() => {
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -47,12 +85,12 @@ export default function Starfield({ showCans = true, impacts = false }: { showCa
       left: `${rnd(-8, 78).toFixed(1)}%`,
       top: `${rnd(4, 76).toFixed(1)}%`,
       delay: `${rnd(0, 14).toFixed(2)}s`,
-      dur: `${(Math.random() < 0.35 ? rnd(4.5, 6.5) : rnd(7.5, 13)).toFixed(2)}s`,
+      dur: "8s",
       rot: -18 - rnd(-4, 10),
       scale: 0.65 + rnd(0, 0.45),
       drift: rnd(18, 42),
       color: COLORS[(i + Math.floor(rnd(0, COLORS.length))) % COLORS.length],
-      ease: EASES[Math.floor(rnd(0, EASES.length))],
+      ease: "linear",
     })));
   }, []);
 
@@ -61,7 +99,6 @@ export default function Starfield({ showCans = true, impacts = false }: { showCa
     let id = 0;
     const tick = () => {
       const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-      // impact zone around globe center
       const x = 50 + (Math.random() - 0.5) * 26;
       const y = 52 + (Math.random() - 0.5) * 22;
       const impact: Impact = { id: ++id, x, y, color };
@@ -69,9 +106,59 @@ export default function Starfield({ showCans = true, impacts = false }: { showCa
       setTimeout(() => setBooms((b) => b.filter((p) => p.id !== impact.id)), 1400);
     };
     tick();
-    const t = setInterval(tick, 3000);
+    const t = setInterval(tick, 30000); // 1 toutes les 30s
     return () => clearInterval(t);
   }, [impacts]);
+
+  // Bombes Terre-Vue (zoom < 2.5)
+  useEffect(() => {
+    if (!impacts) { setEarthCans([]); return; }
+    let earthId = 0;
+    const tick = () => {
+      if (Math.random() > 0.33) return; // 1 sur 3
+      const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+      const delay = `${Math.random() * 2}s`;
+      const scale = 0.8 + Math.random() * 0.7;
+      const newCan: EarthCan = { id: ++earthId, x: 50, y: 50, color, scale, progress: 0, delay };
+      setEarthCans((c) => [...c.slice(-2), newCan]);
+      // Animer progress 0 -> 1 sur 3.5s
+      let prog = 0;
+      const animate = () => {
+        prog += 1/350; // ~3.5s à 60fps
+        if (prog >= 1) {
+          setEarthCans((c) => c.filter((ec) => ec.id !== newCan.id));
+          return;
+        }
+        setEarthCans((c) => c.map((ec) => ec.id === newCan.id ? { ...ec, progress: prog } : ec));
+        requestAnimationFrame(animate);
+      };
+      requestAnimationFrame(animate);
+      setTimeout(() => setEarthCans((c) => c.filter((ec) => ec.id !== newCan.id)), 4000);
+    };
+    tick();
+    const t = setInterval(tick, 30000);
+    return () => clearInterval(t);
+  }, [impacts]);
+
+  // Détection zoom + alerte
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) {
+        const now = Date.now();
+        if (now - lastWheelRef.current < 500) {
+          // Vérifier si une bombe Terre-Vue est proche du centre
+          const hasNearbyEarthCan = earthCans.some(ec => ec.progress > 0.3 && ec.progress < 0.8);
+          if (hasNearbyEarthCan) {
+            setZoomAlert(true);
+            setTimeout(() => setZoomAlert(false), 2000);
+          }
+        }
+        lastWheelRef.current = now;
+      }
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, [earthCans]);
 
   return (
     <div className="starfield" aria-hidden>
@@ -93,11 +180,17 @@ export default function Starfield({ showCans = true, impacts = false }: { showCa
         >
           <span className="can-body">
             <Can color={c.color} />
-            <span className="spray-jet" style={{ background: `linear-gradient(90deg, ${c.color}00 0%, ${c.color}55 18%, ${c.color}ff 72%, ${c.color} 100%)`, boxShadow: `0 0 10px ${c.color}, 0 0 24px ${c.color}88` }} />
-            <span className="spray-mist-dot" style={{ background: c.color, left: -10, top: 5, animationDelay: "0s" }} />
-            <span className="spray-mist-dot" style={{ background: c.color, left: -24, top: 1, animationDelay: ".18s", width: 3, height: 3 }} />
-            <span className="spray-mist-dot" style={{ background: c.color, left: -38, top: 9, animationDelay: ".32s", width: 2, height: 2 }} />
-            <span className="spray-mist-dot" style={{ background: c.color, left: -52, top: 3, animationDelay: ".08s", width: 3, height: 3 }} />
+            <span
+              className="spray-jet"
+              style={{
+                background: `linear-gradient(90deg, ${c.color}00 0%, ${c.color}55 18%, ${c.color}ff 72%, ${c.color} 100%)`,
+                boxShadow: `0 0 10px ${c.color}, 0 0 24px ${c.color}88`,
+              }}
+            />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -10, top: 5 }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -24, top: 1, width: 3, height: 3 }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -38, top: 9, width: 2, height: 2 }} />
+            <span className="spray-mist-dot" style={{ background: c.color, left: -52, top: 3, width: 3, height: 3 }} />
           </span>
         </span>
       ))}
@@ -112,6 +205,15 @@ export default function Starfield({ showCans = true, impacts = false }: { showCa
           <span className="boom-drop d4" />
         </span>
       ))}
+
+      {impacts && earthCans.map((ec) => (
+        <EarthApproachingCan key={ec.id} color={ec.color} scale={ec.scale} progress={ec.progress} />
+      ))}
+
+      {zoomAlert && (
+        <div className="zoom-alert" aria-hidden="true" />
+      )}
     </div>
   );
 }
+

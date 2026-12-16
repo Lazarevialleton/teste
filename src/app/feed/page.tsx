@@ -35,7 +35,7 @@ export default function FeedPage() {
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
           <div>
             <LogoTag />
-            <p className="muted" style={{ margin: "8px 0 0" }}>Le fil des arts — scroll comme sur Insta.</p>
+            <p className="muted" style={{ margin: "8px 0 0" }}>Le fil des arts</p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <select className="btn btn-sm" value={scope} onChange={(e) => setScope(e.target.value as any)}>

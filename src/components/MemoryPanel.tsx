@@ -2,13 +2,34 @@
 
 import { useEffect, useState } from "react";
 import type { Memory, Comment } from "@/lib/types";
-import { Send, Trash2, X, Pencil, Flag, MessageCircle, MapPin } from "lucide-react";
+import { Send, Trash2, X, Pencil, Flag, MessageCircle, MapPin, Map } from "lucide-react";
 import LikeHeart from "@/components/LikeHeart";
 
-type M = Memory & { comments_enabled?: boolean; comment_replies_enabled?: boolean; show_likes_count?: boolean; thumb_url?: string | null; dist?: number; audio_url?: string | null };
+type M = Memory & { comments_enabled?: boolean; comment_replies_enabled?: boolean; show_likes_count?: boolean; thumb_url?: string | null; dist?: number; audio_url?: string | null; location_name?: string };
+
+// Cache simple pour le géocodage inverse
+const locationCache: Record<string, { city: string; country: string }> = {};
+
+async function getLocationName(lat: number, lng: number): Promise<{ city: string; country: string } | null> {
+  const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  if (key in locationCache) return locationCache[key];
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=jsonv2&accept-language=fr&zoom=10`, {
+      headers: { "Accept-Language": "fr" },
+    });
+    const data = await r.json();
+    const city = data.address?.city || data.address?.town || data.address?.village || data.address?.municipality || data.address?.county || "";
+    const country = data.address?.country || "";
+    const result = city || country ? { city, country } : null;
+    if (result) locationCache[key] = result;
+    return result;
+  } catch {
+    return null;
+  }
+}
 
 export default function MemoryPanel({
-  memory, currentUserId, onClose, onChanged, onDeleted, nearby, onOpenNearby, feed,
+  memory, currentUserId, onClose, onChanged, onDeleted, nearby, onOpenNearby, feed, onBackToMap,
 }: {
   memory: M;
   currentUserId: string | null;
@@ -18,8 +39,10 @@ export default function MemoryPanel({
   nearby?: M[];
   onOpenNearby?: (m: Memory) => void;
   feed?: M[];
+  onBackToMap?: () => void;
 }) {
   const list: M[] = [memory, ...(feed || []).filter((m) => m.id !== memory.id)];
+  const isInFeedMode = list.length > 1;
 
   return (
     <div className="memory-modal" role="dialog" aria-modal="true">
@@ -27,7 +50,14 @@ export default function MemoryPanel({
       <div className="memory-modal-sheet glass">
         <div className="memory-modal-top">
           <div className="muted" style={{ fontSize: 13 }}>{list.length > 1 ? `${list.length} arts` : "Art"}</div>
-          <button className="btn btn-ghost" onClick={onClose} aria-label="Fermer"><X size={20} /></button>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            {isInFeedMode && onBackToMap && (
+              <button className="btn btn-ghost btn-sm" onClick={onBackToMap} aria-label="Retour à la carte" style={{ marginRight: 8 }}>
+                <Map size={16} /> Carte
+              </button>
+            )}
+            <button className="btn btn-ghost" onClick={onClose} aria-label="Fermer"><X size={20} /></button>
+          </div>
         </div>
         <div className="memory-feed">
           {list.map((m, idx) => (
@@ -40,6 +70,7 @@ export default function MemoryPanel({
               onDeleted={onDeleted}
               onOpenNearby={onOpenNearby}
               nearby={idx === 0 ? nearby : undefined}
+              onBackToMap={onBackToMap}
             />
           ))}
         </div>
@@ -48,8 +79,8 @@ export default function MemoryPanel({
   );
 }
 
-function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onOpenNearby, nearby }: {
-  memory: M; currentUserId: string | null; expanded: boolean; onChanged: () => void; onDeleted: () => void; onOpenNearby?: (m: Memory) => void; nearby?: M[];
+function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onOpenNearby, nearby, onBackToMap }: {
+  memory: M; currentUserId: string | null; expanded: boolean; onChanged: () => void; onDeleted: () => void; onOpenNearby?: (m: Memory) => void; nearby?: M[]; onBackToMap?: () => void;
 }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [body, setBody] = useState("");
@@ -63,11 +94,21 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [openComments, setOpenComments] = useState(expanded);
+  const [locationName, setLocationName] = useState<string>("");
+
   const isOwner = currentUserId === memory.user_id;
 
   useEffect(() => {
     setTitle(memory.title); setDescription(memory.description || ""); setVisibility(memory.visibility);
     setMemoryDate(memory.memory_date); setShowLikes(memory.show_likes_count !== false);
+    // Charger le nom de la ville/pays
+    if (!memory.location_name) {
+      getLocationName(memory.latitude, memory.longitude).then(loc => {
+        if (loc) setLocationName(`${loc.city}${loc.city && loc.country ? ", " : ""}${loc.country}`);
+      });
+    } else {
+      setLocationName(memory.location_name);
+    }
   }, [memory]);
 
   const loadComments = async () => {
@@ -118,7 +159,7 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, flexWrap: "wrap" }}>
           <span className={`pill ${memory.visibility === "public" ? "pill-public" : "pill-private"}`}>{memory.visibility === "public" ? "Public" : "Privé"}</span>
           <span className="muted" style={{ fontSize: 12 }}>{new Date(memory.memory_date).toLocaleDateString("fr-FR")}</span>
-          <span className="muted" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}><MapPin size={12} /> {memory.latitude.toFixed(3)}, {memory.longitude.toFixed(3)}</span>
+          {locationName && <span className="muted" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}><MapPin size={12} /> {locationName}</span>}
         </div>
         {editing ? (
           <div className="stack" style={{ marginBottom: 10 }}>
@@ -142,6 +183,9 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
 
         <div style={{ display: "flex", gap: 8, alignItems: "center", margin: "12px 0", flexWrap: "wrap" }}>
           <LikeHeart memoryId={memory.id} initialLiked={!!memory.liked_by_me} initialCount={memory.likes_count ?? null} onChanged={onChanged} />
+          {onBackToMap && (
+            <button className="btn btn-sm" onClick={onBackToMap} title="Voir sur la carte"><Map size={14} /> Carte</button>
+          )}
           <button className="btn btn-sm" onClick={() => setOpenComments((v) => !v)}><MessageCircle size={15} /> Commentaires</button>
           {isOwner && !editing && <button className="btn btn-sm" onClick={() => setEditing(true)}><Pencil size={14} /> Modifier</button>}
           {isOwner && <button className="btn btn-sm btn-danger" onClick={remove}><Trash2 size={14} /></button>}
