@@ -7,7 +7,7 @@ import Starfield from "@/components/Starfield";
 import LogoTag from "@/components/LogoTag";
 import FenceButton from "@/components/FenceButton";
 import PliersCursor from "@/components/PliersCursor";
-import { playSnip, playScribble } from "@/lib/sfx";
+import { playFenceCut, playScribble } from "@/lib/sfx";
 
 function LoginForm() {
   const router = useRouter();
@@ -30,7 +30,7 @@ function LoginForm() {
     const down = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest("input,textarea")) { playScribble(); return; }
-      if (t.closest("[data-fence-button],button,a")) { playSnip(); setBiting(true); setTimeout(() => setBiting(false), 280); }
+      if (t.closest("[data-fence-button],button,a")) { playFenceCut(); setBiting(true); setTimeout(() => setBiting(false), 280); }
     };
     window.addEventListener("pointerdown", down);
     return () => window.removeEventListener("pointerdown", down);

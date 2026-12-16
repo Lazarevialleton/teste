@@ -266,7 +266,7 @@ export default function GlobeApp() {
 
   return (
     <div className="app-shell">
-      <Starfield />
+      <Starfield impacts={zoom < 3.2} />
 
       <header className="topbar glass">
         <div className="brand">

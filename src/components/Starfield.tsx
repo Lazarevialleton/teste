@@ -3,21 +3,15 @@
 import { useEffect, useState } from "react";
 
 type CanDef = { left: string; top: string; color: string; delay: string; dur: string; rot: number; scale: number; drift: number; ease: string };
+type Impact = { id: number; x: number; y: number; color: string };
 
 const COLORS = ["#ff4fd8", "#7dd3fc", "#a3ff12", "#fbbf24", "#c4b5fd", "#fb7185", "#34d399", "#ff7a00", "#60a5fa", "#f472b6"];
-const EASES = ["linear", "cubic-bezier(.2,.7,.2,1)", "cubic-bezier(.4,0,1,1)", "cubic-bezier(0,0,.2,1)", "cubic-bezier(.3,.1,.2,1)"];
+const EASES = ["linear", "linear", "linear", "cubic-bezier(.2,.8,.3,1)", "cubic-bezier(.4,0,1,.6)"];
 
-const BASE: CanDef[] = [
-  { left: "6%",  top: "10%", color: "#ff4fd8", delay: "0s",   dur: "8.8s",  rot: -18, scale: 1, drift: 28, ease: "linear" },
-  { left: "72%", top: "8%",  color: "#7dd3fc", delay: "3.4s", dur: "10s",   rot: -12, scale: 0.9, drift: 22, ease: "linear" },
-  { left: "28%", top: "26%", color: "#a3ff12", delay: "6.2s", dur: "8.2s",  rot: -22, scale: 0.85, drift: 34, ease: "linear" },
-  { left: "78%", top: "38%", color: "#fbbf24", delay: "1.7s", dur: "11s",   rot: -15, scale: 1.05, drift: 26, ease: "linear" },
-  { left: "10%", top: "54%", color: "#c4b5fd", delay: "8.1s", dur: "9.5s",  rot: -20, scale: 0.82, drift: 30, ease: "linear" },
-  { left: "56%", top: "62%", color: "#fb7185", delay: "4.9s", dur: "9s",    rot: -14, scale: 0.95, drift: 24, ease: "linear" },
-  { left: "88%", top: "72%", color: "#34d399", delay: "11.3s",dur: "11.5s", rot: -17, scale: 0.75, drift: 20, ease: "linear" },
-  { left: "38%", top: "76%", color: "#ff7a00", delay: "2.6s", dur: "9.8s",  rot: -21, scale: 0.8, drift: 32, ease: "linear" },
-  { left: "18%", top: "36%", color: "#60a5fa", delay: "13.5s",dur: "12s",   rot: -13, scale: 0.7, drift: 18, ease: "linear" },
-];
+const BASE: CanDef[] = Array.from({ length: 9 }).map((_, i) => ({
+  left: `${i * 9}%`, top: `${10 + i * 7}%`, color: COLORS[i % COLORS.length],
+  delay: `${i * 1.3}s`, dur: "9s", rot: -18, scale: 0.9, drift: 28, ease: "linear",
+}));
 
 function Can({ color }: { color: string }) {
   return (
@@ -42,24 +36,42 @@ function Can({ color }: { color: string }) {
   );
 }
 
-export default function Starfield({ showCans = true }: { showCans?: boolean }) {
+export default function Starfield({ showCans = true, impacts = false }: { showCans?: boolean; impacts?: boolean }) {
   const [cans, setCans] = useState<CanDef[]>(BASE);
+  const [booms, setBooms] = useState<Impact[]>([]);
 
   useEffect(() => {
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
     setCans(BASE.map((c, i) => ({
       ...c,
-      left: `${rnd(-4, 78).toFixed(1)}%`,
-      top: `${rnd(4, 78).toFixed(1)}%`,
-      delay: `${rnd(0, 16).toFixed(2)}s`,
-      dur: `${rnd(6.5, 14).toFixed(2)}s`,
-      rot: -12 - rnd(0, 14),
+      left: `${rnd(-8, 78).toFixed(1)}%`,
+      top: `${rnd(4, 76).toFixed(1)}%`,
+      delay: `${rnd(0, 14).toFixed(2)}s`,
+      dur: `${(Math.random() < 0.35 ? rnd(4.5, 6.5) : rnd(7.5, 13)).toFixed(2)}s`,
+      rot: -18 - rnd(-4, 10),
       scale: 0.65 + rnd(0, 0.45),
-      drift: rnd(18, 40),
+      drift: rnd(18, 42),
       color: COLORS[(i + Math.floor(rnd(0, COLORS.length))) % COLORS.length],
       ease: EASES[Math.floor(rnd(0, EASES.length))],
     })));
   }, []);
+
+  useEffect(() => {
+    if (!impacts) { setBooms([]); return; }
+    let id = 0;
+    const tick = () => {
+      const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+      // impact zone around globe center
+      const x = 50 + (Math.random() - 0.5) * 26;
+      const y = 52 + (Math.random() - 0.5) * 22;
+      const impact: Impact = { id: ++id, x, y, color };
+      setBooms((b) => [...b.slice(-6), impact]);
+      setTimeout(() => setBooms((b) => b.filter((p) => p.id !== impact.id)), 1400);
+    };
+    tick();
+    const t = setInterval(tick, 3000);
+    return () => clearInterval(t);
+  }, [impacts]);
 
   return (
     <div className="starfield" aria-hidden>
@@ -87,6 +99,17 @@ export default function Starfield({ showCans = true }: { showCans?: boolean }) {
             <span className="spray-mist-dot" style={{ background: c.color, left: -38, top: 9, animationDelay: ".32s", width: 2, height: 2 }} />
             <span className="spray-mist-dot" style={{ background: c.color, left: -52, top: 3, animationDelay: ".08s", width: 3, height: 3 }} />
           </span>
+        </span>
+      ))}
+
+      {impacts && booms.map((b) => (
+        <span key={b.id} className="paint-impact" style={{ left: `${b.x}%`, top: `${b.y}%`, ["--boom" as any]: b.color }}>
+          <span className="boom-ring" />
+          <span className="boom-splat" />
+          <span className="boom-drop d1" />
+          <span className="boom-drop d2" />
+          <span className="boom-drop d3" />
+          <span className="boom-drop d4" />
         </span>
       ))}
     </div>
