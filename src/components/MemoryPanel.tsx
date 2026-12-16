@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { Memory, Comment } from "@/lib/types";
-import { Heart, Send, Trash2, X, Pencil, Flag, MessageCircle, MapPin } from "lucide-react";
+import { Send, Trash2, X, Pencil, Flag, MessageCircle, MapPin } from "lucide-react";
+import LikeHeart from "@/components/LikeHeart";
 
 type M = Memory & { comments_enabled?: boolean; comment_replies_enabled?: boolean; show_likes_count?: boolean; thumb_url?: string | null; dist?: number; audio_url?: string | null };
 
@@ -25,7 +26,7 @@ export default function MemoryPanel({
       <div className="memory-modal-backdrop" onClick={onClose} />
       <div className="memory-modal-sheet glass">
         <div className="memory-modal-top">
-          <div className="muted" style={{ fontSize: 13 }}>{list.length > 1 ? `${list.length} souvenirs` : "Souvenir"}</div>
+          <div className="muted" style={{ fontSize: 13 }}>{list.length > 1 ? `${list.length} arts` : "Art"}</div>
           <button className="btn btn-ghost" onClick={onClose} aria-label="Fermer"><X size={20} /></button>
         </div>
         <div className="memory-feed">
@@ -53,9 +54,6 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
   const [comments, setComments] = useState<Comment[]>([]);
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(false);
-  const [liking, setLiking] = useState(false);
-  const [liked, setLiked] = useState(!!memory.liked_by_me);
-  const [likesCount, setLikesCount] = useState(memory.likes_count ?? 0);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(memory.title);
   const [description, setDescription] = useState(memory.description || "");
@@ -68,7 +66,6 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
   const isOwner = currentUserId === memory.user_id;
 
   useEffect(() => {
-    setLiked(!!memory.liked_by_me); setLikesCount(memory.likes_count ?? 0);
     setTitle(memory.title); setDescription(memory.description || ""); setVisibility(memory.visibility);
     setMemoryDate(memory.memory_date); setShowLikes(memory.show_likes_count !== false);
   }, [memory]);
@@ -88,18 +85,12 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
     if (r.ok) { setBody(""); loadComments(); onChanged(); }
     else { const d = await r.json().catch(()=>({})); setMsg(d.error || "Erreur"); setTimeout(()=>setMsg(null),2500); }
   };
-  const toggleLike = async () => {
-    setLiking(true);
-    const r = await fetch(`/api/souvenirs/${memory.id}/like`, { method: liked ? "DELETE" : "POST" });
-    setLiking(false);
-    if (r.ok) { const d = await r.json(); setLiked(d.liked); setLikesCount(d.likes_count); }
-  };
   const saveEdit = async () => {
     const r = await fetch(`/api/souvenirs/${memory.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description, visibility, memory_date: memoryDate, show_likes_count: showLikes }) });
-    if (r.ok) { setEditing(false); onChanged(); setMsg("Souvenir mis à jour."); setTimeout(()=>setMsg(null), 2000); }
+    if (r.ok) { setEditing(false); onChanged(); setMsg("Art mis à jour."); setTimeout(()=>setMsg(null), 2000); }
     else { const d = await r.json().catch(()=>({})); setMsg(d.error || "Erreur."); }
   };
-  const remove = async () => { if (!confirm("Supprimer ce souvenir ?")) return; const r = await fetch(`/api/souvenirs/${memory.id}`, { method: "DELETE" }); if (r.ok) onDeleted(); };
+  const remove = async () => { if (!confirm("Supprimer cet art ?")) return; const r = await fetch(`/api/souvenirs/${memory.id}`, { method: "DELETE" }); if (r.ok) onDeleted(); };
   const deleteComment = async (id: string) => { const r = await fetch(`/api/souvenirs/${memory.id}/comments?commentId=${id}`, { method: "DELETE" }); if (r.ok) { loadComments(); onChanged(); } };
   const report = async () => { const reason = prompt("Pourquoi signalez-vous ce souvenir ?"); if (!reason) return; const r = await fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memory_id: memory.id, reason }) }); setMsg(r.ok ? "Signalement envoyé. Merci." : "Impossible d'envoyer le signalement."); setTimeout(()=>setMsg(null), 2500); };
 
@@ -150,9 +141,7 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
         )}
 
         <div style={{ display: "flex", gap: 8, alignItems: "center", margin: "12px 0", flexWrap: "wrap" }}>
-          <button className="btn btn-sm" onClick={toggleLike} disabled={liking} style={{ color: liked ? "#fda4af" : undefined }}>
-            <Heart size={15} fill={liked ? "currentColor" : "none"} /> {likesCount !== null ? likesCount : "—"}
-          </button>
+          <LikeHeart memoryId={memory.id} initialLiked={!!memory.liked_by_me} initialCount={memory.likes_count ?? null} onChanged={onChanged} />
           <button className="btn btn-sm" onClick={() => setOpenComments((v) => !v)}><MessageCircle size={15} /> Commentaires</button>
           {isOwner && !editing && <button className="btn btn-sm" onClick={() => setEditing(true)}><Pencil size={14} /> Modifier</button>}
           {isOwner && <button className="btn btn-sm btn-danger" onClick={remove}><Trash2 size={14} /></button>}

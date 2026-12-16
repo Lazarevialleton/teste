@@ -131,7 +131,7 @@ export default function GlobeApp() {
     map.on("click", (e) => {
       const z = map.getZoom();
       if (z < 12) {
-        setNotice("Zoomez encore plus près (rue/quartier) pour poser un souvenir.");
+        setNotice("Zoomez encore plus près (rue/quartier) pour poser ton art.");
         map.flyTo({ center: [e.lngLat.lng, e.lngLat.lat], zoom: Math.max(z + 2, 14), duration: 800 });
         setTimeout(() => setNotice(null), 2600);
         return;
@@ -343,7 +343,7 @@ export default function GlobeApp() {
       </div>
 
       <div className="hint glass">
-        Survolez le globe, zoomez jusqu’au quartier puis cliquez pour <strong style={{ color: "#e9efff" }}>poser un souvenir</strong>.
+        Survolez le globe, zoomez jusqu’au quartier puis cliquez pour <strong style={{ color: "#e9efff" }}>poser ton art</strong>.
         {notice && <div style={{ marginTop: 8, color: "#fcd34d" }}>{notice}</div>}
       </div>
 

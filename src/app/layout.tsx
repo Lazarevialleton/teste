@@ -6,7 +6,7 @@ import UiSoundEffects from "@/components/UiSoundEffects";
 
 export const metadata: Metadata = {
   title: "GPGraff",
-  description: "GPGraff — pose tes souvenirs sur le globe.",
+  description: "GPGraff — pose ton art sur le globe.",
   manifest: "/manifest.json",
 };
 

@@ -54,7 +54,7 @@ export default function CreateMemoryPanel({
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) {
-      setError(data.error || "Impossible de publier le souvenir.");
+      setError(data.error || "Impossible de publier ton art.");
       return;
     }
     onCreated();
@@ -68,8 +68,8 @@ export default function CreateMemoryPanel({
     <aside className="drawer glass">
       <div className="drawer-header">
         <div>
-          <p className="muted" style={{ margin: 0, fontSize: 12 }}>Nouveau souvenir</p>
-          <h2 className="drawer-title">Poser un souvenir</h2>
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>Nouveau tag</p>
+          <h2 className="drawer-title">Pose ton art</h2>
           <p className="muted" style={{ margin: "6px 0 0", fontSize: 13 }}>{lat.toFixed(5)}, {lng.toFixed(5)}</p>
         </div>
         <button className="btn btn-ghost" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
@@ -79,7 +79,7 @@ export default function CreateMemoryPanel({
 
       <form className="stack" onSubmit={submit}>
         <div className="field">
-          <label htmlFor="title">Titre du souvenir</label>
+          <label htmlFor="title">Titre de ton art</label>
           <input id="title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Coucher de soleil à Lisbonne" />
         </div>
 
@@ -120,7 +120,7 @@ export default function CreateMemoryPanel({
 
         <div className="field-row">
           <div className="field">
-            <label htmlFor="date">Date du souvenir</label>
+            <label htmlFor="date">Date de ton art</label>
             <input id="date" type="date" required value={memoryDate} onChange={(e) => setMemoryDate(e.target.value)} />
           </div>
           <div className="field">
@@ -135,7 +135,7 @@ export default function CreateMemoryPanel({
         {visibility === "private" && (
           <div className="field" style={{ padding: 12, border: "1px solid var(--panel-border)", borderRadius: 12 }}>
             <label style={{ marginBottom: 8 }}>Partager avec (optionnel)</label>
-            <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>Seuls vous et les personnes/groupes sélectionnés verront ce souvenir.</p>
+            <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>Seuls toi et les personnes/groupes sélectionnés verront cet art.</p>
             {friends.length > 0 && (
               <div style={{ marginBottom: 10 }}>
                 <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Amis</div>
@@ -163,7 +163,7 @@ export default function CreateMemoryPanel({
               </div>
             )}
             {friends.length === 0 && groups.length === 0 && (
-              <p className="muted" style={{ fontSize: 13, margin: 0 }}>Aucun ami/groupe pour l’instant. Le souvenir restera visible par vous seul.</p>
+              <p className="muted" style={{ fontSize: 13, margin: 0 }}>Aucun ami/groupe pour l’instant. Ton art restera visible par toi seul.</p>
             )}
           </div>
         )}
@@ -171,7 +171,7 @@ export default function CreateMemoryPanel({
         <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
           <button type="button" className="btn" onClick={onClose} style={{ flex: 1 }}>Annuler</button>
           <button type="submit" className="btn btn-primary" disabled={loading} style={{ flex: 1 }}>
-            {loading ? "Publication..." : "Publier le souvenir"}
+            {loading ? "Publication..." : "Publier ton art"}
           </button>
         </div>
       </form>

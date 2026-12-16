@@ -91,3 +91,39 @@ export function playSuccess() {
   const now = ctx.currentTime;
   [523, 784].forEach((f, i) => { const o = ctx.createOscillator(); const g = ctx.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001, now+i*0.06); g.gain.linearRampToValueAtTime(0.06, now+i*0.06+0.01); g.gain.exponentialRampToValueAtTime(0.001, now+i*0.06+0.18); o.connect(g).connect(ctx.destination); o.start(now+i*0.06); o.stop(now+i*0.06+0.2); });
 }
+
+export function playSprayStart() {
+  const ctx = getCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const dur = 0.7;
+  const noise = ctx.createBufferSource();
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const t = i / ctx.sampleRate;
+    const envelope = Math.min(1, t / 0.06) * (1 - Math.max(0, (t - 0.5) / 0.2));
+    data[i] = (Math.random() * 2 - 1) * envelope;
+  }
+  noise.buffer = buffer;
+  const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 2600;
+  const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 5200; bp.Q.value = 0.6;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.12, now); g.gain.linearRampToValueAtTime(0.22, now + 0.12); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  noise.connect(hp).connect(bp).connect(g).connect(ctx.destination);
+  noise.start(now);
+}
+
+export function playSprayDone() {
+  const ctx = getCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  [392, 587, 784].forEach((f, i) => {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = i === 2 ? "triangle" : "sine";
+    o.frequency.setValueAtTime(f, now + i * 0.035);
+    g.gain.setValueAtTime(0.0001, now + i * 0.035);
+    g.gain.linearRampToValueAtTime(0.11, now + i * 0.035 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.035 + 0.24);
+    o.connect(g).connect(ctx.destination);
+    o.start(now + i * 0.035); o.stop(now + i * 0.035 + 0.25);
+  });
+  noiseBurst(ctx, now, 0.05, 1800, 1.2, 0.05, "lowpass");
+}

@@ -3,60 +3,50 @@
 export default function PliersCursor({ x, y, biting }: { x: number; y: number; biting: boolean }) {
   return (
     <div className={`pliers-cursor ${biting ? "biting" : ""}`} style={{ left: x, top: y }} aria-hidden>
-      <svg width="120" height="170" viewBox="0 0 100 170" xmlns="http://www.w3.org/2000/svg">
+      <svg width="120" height="216" viewBox="0 0 100 180" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <linearGradient id="rg" x1="0" x2="1">
-            <stop offset="0%" stopColor="#a50f14" />
-            <stop offset="45%" stopColor="#e53935" />
-            <stop offset="100%" stopColor="#7f1010" />
+          <linearGradient id="grip" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ff6b6b" />
+            <stop offset="45%" stopColor="#d31f2a" />
+            <stop offset="100%" stopColor="#7a0d14" />
           </linearGradient>
-          <linearGradient id="mg" x1="0" x2="1">
+          <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#6b7280" />
-            <stop offset="50%" stopColor="#d7dbe2" />
+            <stop offset="35%" stopColor="#f3f4f6" />
+            <stop offset="65%" stopColor="#9ca3af" />
             <stop offset="100%" stopColor="#4b5563" />
           </linearGradient>
+          <radialGradient id="bolt" cx="35%" cy="30%">
+            <stop offset="0%" stopColor="#f9fafb" />
+            <stop offset="65%" stopColor="#9ca3af" />
+            <stop offset="100%" stopColor="#4b5563" />
+          </radialGradient>
         </defs>
-        <g transform="rotate(-22 50 86)">
-          {/* long left handle */}
-          <path d="M36 2 L30 2 C23 4 14 18 13 44 C12 62 24 74 40 78 L46 62 L44 2 Z" fill="url(#rg)" stroke="#6b1010" strokeWidth="1.5"/>
-          <path d="M22 28 C19 42 21 58 31 66" fill="none" stroke="#f6b2b2" strokeWidth="2.6" strokeLinecap="round" opacity="0.45"/>
-          <path d="M19 48 L15 54 M23 56 L19 62 M28 62 L24 68" stroke="#7a1212" strokeWidth="1.3" strokeLinecap="round" opacity="0.55"/>
-          <rect x="33" y="10" width="4" height="42" rx="1.2" fill="#7f1d1d" opacity="0.18"/>
-          {/* long right handle */}
-          <path d="M64 2 L70 2 C77 4 86 18 87 44 C88 62 76 74 60 78 L54 62 L56 2 Z" fill="url(#rg)" stroke="#6b1010" strokeWidth="1.5"/>
-          <path d="M78 28 C81 42 79 58 69 66" fill="none" stroke="#f6b2b2" strokeWidth="2.6" strokeLinecap="round" opacity="0.35"/>
-          <path d="M81 48 L85 54 M77 56 L81 62 M72 62 L76 68" stroke="#7a1212" strokeWidth="1.3" strokeLinecap="round" opacity="0.55"/>
-          <rect x="63" y="10" width="4" height="42" rx="1.2" fill="#7f1d1d" opacity="0.18"/>
 
-          {/* pivot */}
-          <ellipse cx="50" cy="74" rx="7.5" ry="6.5" fill="#b71c1c" stroke="#5f0e0e" strokeWidth="1.6"/>
-          <circle cx="50" cy="74" r="3.3" fill="#7a1212" stroke="#4a0a0a" strokeWidth="1"/>
-          <circle cx="50" cy="74" r="1.3" fill="#d7b0b0"/>
+        <path d="M38 4 C31 5 22 14 18 30 C14 46 18 62 31 78 C37 85 43 88 48 90 L53 74 C47 70 42 62 39 52 C35 38 35 20 40 7 Z" fill="url(#grip)" stroke="#650c12" strokeWidth="1.6" />
+        <path d="M62 4 C69 5 78 14 82 30 C86 46 82 62 69 78 C63 85 57 88 52 90 L47 74 C53 70 58 62 61 52 C65 38 65 20 60 7 Z" fill="url(#grip)" stroke="#650c12" strokeWidth="1.6" />
+        <path d="M25 30 C21 43 23 58 33 69" fill="none" stroke="#ffc2c2" strokeWidth="2.4" strokeLinecap="round" opacity="0.45" />
+        <path d="M75 30 C79 43 77 58 67 69" fill="none" stroke="#ffc2c2" strokeWidth="2.4" strokeLinecap="round" opacity="0.35" />
+        <path d="M21 42 L27 44 M20 50 L26 52 M22 58 L28 60 M25 65 L31 66" stroke="#7f1d1d" strokeWidth="1.4" strokeLinecap="round" opacity="0.6" />
+        <path d="M79 42 L73 44 M80 50 L74 52 M78 58 L72 60 M75 65 L69 66" stroke="#7f1d1d" strokeWidth="1.4" strokeLinecap="round" opacity="0.6" />
+        <text x="50" y="27" fontSize="6" fontWeight="900" textAnchor="middle" fill="#ffe4e6" fontFamily="Arial Black, Arial, sans-serif" opacity="0.9">FACOM</text>
+        <text x="50" y="35" fontSize="3.2" textAnchor="middle" fill="#ffe4e6" fontFamily="Arial, sans-serif" opacity="0.75">997A.20</text>
 
-          {/* left jaw (tip near 50,152) */}
-          <g className="jaw-l">
-            <path d="M43 72 L24 102 L17 146 L28 150 L42 108 L50 80 Z" fill="url(#mg)" stroke="#2f2f35" strokeWidth="1.6"/>
-            <path d="M24 102 L17 146 L28 150 L34 116 Z" fill="#7b828d" stroke="#2f2f35" strokeWidth="1.1"/>
-            <path d="M21 138 L25 148 L30 149" fill="none" stroke="#d4d4d8" strokeWidth="1" />
-            <path d="M30 96 L40 103" stroke="#9ca3af" strokeWidth="1.3" strokeLinecap="round"/>
-            <path d="M22 129 L31 131" stroke="#e5e7eb" strokeWidth="0.9" opacity="0.55"/>
-          </g>
-          {/* right jaw */}
-          <g className="jaw-r">
-            <path d="M57 72 L76 102 L83 146 L72 150 L58 108 L50 80 Z" fill="url(#mg)" stroke="#2f2f35" strokeWidth="1.6"/>
-            <path d="M76 102 L83 146 L72 150 L66 116 Z" fill="#aeb6c2" stroke="#2f2f35" strokeWidth="1.1"/>
-            <path d="M79 138 L75 148 L70 149" fill="none" stroke="#e5e7eb" strokeWidth="1" />
-            <path d="M70 96 L60 103" stroke="#d1d5db" strokeWidth="1.3" strokeLinecap="round"/>
-            <path d="M78 129 L69 131" stroke="#f3f4f6" strokeWidth="0.9" opacity="0.55"/>
-          </g>
+        <path d="M43 75 L57 75 L62 98 L56 112 L44 112 L38 98 Z" fill="url(#steel)" stroke="#374151" strokeWidth="1.5" />
+        <circle cx="50" cy="86" r="8.5" fill="url(#bolt)" stroke="#374151" strokeWidth="1.7" />
+        <circle cx="50" cy="86" r="3.6" fill="#6b7280" stroke="#374151" strokeWidth="1" />
+        <path d="M47 84 L53 88" stroke="#e5e7eb" strokeWidth="1.2" strokeLinecap="round" />
+        <path d="M47 88 L53 84" stroke="#e5e7eb" strokeWidth="1.2" strokeLinecap="round" />
 
-          {/* cutting edges meet at tip */}
-          <path d="M27 146 L46 110" stroke="#eef2f7" strokeWidth="1.1" opacity="0.85"/>
-          <path d="M73 146 L54 110" stroke="#eef2f7" strokeWidth="1.1" opacity="0.85"/>
-          <circle cx="50" cy="148" r="1.6" fill="#d1d5db" opacity="0.7"/>
-
-          <text x="50" y="30" fontSize="6" fontWeight="800" fill="#f7baba" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" opacity="0.8">FACOM</text>
-          <text x="50" y="38" fontSize="3" fill="#f7baba" textAnchor="middle" fontFamily="Arial, sans-serif" opacity="0.6">997A</text>
+        <g className="jaw-l">
+          <path d="M44 88 C39 107 34 128 30 153 L38 168 L48 174 L49 162 C43 140 45 112 50 94 Z" fill="url(#steel)" stroke="#374151" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M34 143 L47 149 M32 149 L46 155 M33 156 L47 161" stroke="#f9fafb" strokeWidth="1.1" strokeLinecap="round" opacity="0.85" />
+          <path d="M30 153 L38 168 L48 174" fill="none" stroke="#e5e7eb" strokeWidth="1.4" strokeLinecap="round" />
+        </g>
+        <g className="jaw-r">
+          <path d="M56 88 C61 107 66 128 70 153 L62 168 L52 174 L51 162 C57 140 55 112 50 94 Z" fill="url(#steel)" stroke="#374151" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M66 143 L53 149 M68 149 L54 155 M67 156 L53 161" stroke="#f9fafb" strokeWidth="1.1" strokeLinecap="round" opacity="0.85" />
+          <path d="M70 153 L62 168 L52 174" fill="none" stroke="#e5e7eb" strokeWidth="1.4" strokeLinecap="round" />
         </g>
       </svg>
     </div>

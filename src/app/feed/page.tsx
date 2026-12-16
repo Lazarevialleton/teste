@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import LogoTag from "@/components/LogoTag";
+import LikeHeart from "@/components/LikeHeart";
 
 type M = any;
 
@@ -34,7 +35,7 @@ export default function FeedPage() {
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
           <div>
             <LogoTag />
-            <p className="muted" style={{ margin: "8px 0 0" }}>Le fil des souvenirs — scroll comme sur Insta.</p>
+            <p className="muted" style={{ margin: "8px 0 0" }}>Le fil des arts — scroll comme sur Insta.</p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <select className="btn btn-sm" value={scope} onChange={(e) => setScope(e.target.value as any)}>
@@ -67,7 +68,7 @@ export default function FeedPage() {
                 {m.audio_url && <div style={{ marginTop: 12 }}><audio controls preload="none" src={m.audio_url} style={{ width: "100%" }} /></div>}
                 <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button className="btn btn-sm" onClick={() => router.push(`/?memory=${m.id}`)}>Voir sur la carte</button>
-                  <span className="muted" style={{ fontSize: 13, alignSelf: "center" }}>❤️ {m.likes_count ?? "—"}</span>
+                  <LikeHeart memoryId={m.id} initialLiked={!!m.liked_by_me} initialCount={m.likes_count ?? null} size={30} />
                 </div>
               </div>
             </article>
