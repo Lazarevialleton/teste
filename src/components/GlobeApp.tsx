@@ -24,6 +24,7 @@ export default function GlobeApp() {
   const [userId, setUserId] = useState<string | null>(null);
   const [memories, setMemories] = useState<MemoryLite[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
+  const [feed, setFeed] = useState<MemoryLite[]>([]);
   const [creatingAt, setCreatingAt] = useState<{ lat: number; lng: number } | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -188,9 +189,10 @@ export default function GlobeApp() {
         : `<span class="memory-pin-frame" style="border-color:${mine ? "#a78bfa" : "#7dd3fc"}">${thumb ? `<img src="${thumb}" alt="" class="memory-pin-photo" />` : `<span class="memory-pin-photo memory-pin-empty">📍</span>`}</span><span class="memory-pin-dot" style="background:${mine ? "#a78bfa" : "#38bdf8"}"></span>`;
       el.onclick = (ev) => {
         ev.stopPropagation();
-        if (count === 1) openMemory(rep);
-        else {
-          map.flyTo({ center: [c.lng, c.lat], zoom: Math.min(map.getZoom() + 2.5, 14), duration: 700 });
+        if (count === 1) {
+          openMemory(rep);
+        } else {
+          openCluster(c.items, c.lng, c.lat);
         }
       };
       const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
@@ -200,14 +202,31 @@ export default function GlobeApp() {
     });
   }, [clusters, mapReady, userId]);
 
-  const openMemory = async (mem: MemoryLite) => {
+  const openMemory = async (mem: MemoryLite, feedItems?: MemoryLite[]) => {
     const res = await fetch(`/api/souvenirs/${mem.id}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
     setShowCreate(false);
     setCreatingAt(null);
     setSelected(data.memory);
-    mapRef.current?.flyTo({ center: [mem.longitude, mem.latitude], zoom: Math.max(mapRef.current?.getZoom() || 10, 14), duration: 900 });
+    if (feedItems && feedItems.length > 0) {
+      setFeed(feedItems);
+    } else {
+      // include nearby for feed context
+      const near = memories
+        .filter((m) => m.id !== mem.id)
+        .map((m) => ({ ...m, dist: haversine(mem.latitude, mem.longitude, m.latitude, m.longitude) }))
+        .sort((a, b) => a.dist - b.dist)
+        .slice(0, 8);
+      setFeed([mem, ...near]);
+    }
+    mapRef.current?.flyTo({ center: [mem.longitude, mem.latitude], zoom: Math.max(mapRef.current?.getZoom() || 10, 13.5), duration: 800 });
+  };
+
+  const openCluster = async (items: MemoryLite[], lng: number, lat: number) => {
+    const sorted = [...items].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+    mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current?.getZoom() || 8, 11), duration: 700 });
+    await openMemory(sorted[0], sorted);
   };
 
   const nearby = useMemo(() => {
@@ -331,11 +350,12 @@ export default function GlobeApp() {
         <MemoryPanel
           memory={selected}
           currentUserId={userId}
-          onClose={() => setSelected(null)}
-          onChanged={() => { loadMemories(); openMemory(selected); }}
-          onDeleted={() => { setSelected(null); loadMemories(); }}
+          onClose={() => { setSelected(null); setFeed([]); }}
+          onChanged={() => { loadMemories(); openMemory(selected as MemoryLite, feed); }}
+          onDeleted={() => { setSelected(null); setFeed([]); loadMemories(); }}
           nearby={nearby}
           onOpenNearby={(m) => openMemory(m as MemoryLite)}
+          feed={feed.filter((m) => m.id !== selected.id)}
         />
       )}
 

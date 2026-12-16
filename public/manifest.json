@@ -1,0 +1,9 @@
+{
+  "name": "GPGraff",
+  "short_name": "GPGraff",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050814",
+  "theme_color": "#050814",
+  "icons": []
+}
