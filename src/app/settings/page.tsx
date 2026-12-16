@@ -5,6 +5,7 @@ import LogoTag from "@/components/LogoTag";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { MusicVolumeControl } from "@/components/BackgroundMusic";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -193,6 +194,11 @@ export default function SettingsPage() {
             <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={commentsEnabled} onChange={(e) => setCommentsEnabled(e.target.checked)} /> Autoriser les commentaires</label>
             <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={repliesEnabled} onChange={(e) => setRepliesEnabled(e.target.checked)} /> Autoriser les réponses aux commentaires</label>
           </div>
+        </div>
+
+        <div className="card glass">
+          <h2 style={{ marginTop: 0 }}>Musique d'ambiance</h2>
+          <MusicVolumeControl />
         </div>
 
         </div>

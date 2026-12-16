@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { Memory, Comment } from "@/lib/types";
-import { Send, Trash2, X, Pencil, Flag, MessageCircle, MapPin, Map } from "lucide-react";
+import { Send, Trash2, X, Pencil, Flag, MessageCircle, MapPin, Map, Heart, Reply, ChevronRight } from "lucide-react";
 import LikeHeart from "@/components/LikeHeart";
 
 type M = Memory & { comments_enabled?: boolean; comment_replies_enabled?: boolean; show_likes_count?: boolean; thumb_url?: string | null; dist?: number; audio_url?: string | null; location_name?: string };
 
-// Cache simple pour le géocodage inverse
 const locationCache: Record<string, { city: string; country: string }> = {};
 
 async function getLocationName(lat: number, lng: number): Promise<{ city: string; country: string } | null> {
@@ -99,13 +98,16 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
   const [shareGroups, setShareGroups] = useState<string[]>([]);
   const [friends, setFriends] = useState<Array<{id: string; username: string; display_name: string | null}>>([]);
   const [groups, setGroups] = useState<Array<{id: string; name: string}>>([]);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState("");
+  const [commentLikes, setCommentLikes] = useState<Record<string, { count: number; liked: boolean }>>({});
+  const commentListRef = useRef<HTMLDivElement>(null);
 
   const isOwner = currentUserId === memory.user_id;
 
   useEffect(() => {
     setTitle(memory.title); setDescription(memory.description || ""); setVisibility(memory.visibility);
     setMemoryDate(memory.memory_date); setShowLikes(memory.show_likes_count !== false);
-    // Charger le nom de la ville/pays
     if (!memory.location_name) {
       getLocationName(memory.latitude, memory.longitude).then(loc => {
         if (loc) setLocationName(`${loc.city}${loc.city && loc.country ? ", " : ""}${loc.country}`);
@@ -128,6 +130,19 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
   };
   useEffect(() => { if (openComments) loadComments(); }, [memory.id, openComments]);
 
+  const loadCommentLikes = async () => {
+    const commentIds = comments.map(c => c.id);
+    if (commentIds.length === 0) return;
+    try {
+      const r = await fetch(`/api/comments/likes?ids=${commentIds.join(",")}`, { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        setCommentLikes(d.likes || {});
+      }
+    } catch {}
+  };
+  useEffect(() => { loadCommentLikes(); }, [comments]);
+
   const submitComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!body.trim()) return;
@@ -137,6 +152,16 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
     if (r.ok) { setBody(""); loadComments(); onChanged(); }
     else { const d = await r.json().catch(()=>({})); setMsg(d.error || "Erreur"); setTimeout(()=>setMsg(null),2500); }
   };
+
+  const submitReply = async (parentId: string) => {
+    if (!replyBody.trim()) return;
+    setLoading(true);
+    const r = await fetch(`/api/souvenirs/${memory.id}/comments`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: replyBody, parent_id: parentId }) });
+    setLoading(false);
+    if (r.ok) { setReplyingTo(null); setReplyBody(""); loadComments(); onChanged(); }
+    else { const d = await r.json().catch(()=>({})); setMsg(d.error || "Erreur"); setTimeout(()=>setMsg(null),2500); }
+  };
+
   const saveEdit = async () => {
     const r = await fetch(`/api/souvenirs/${memory.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description, visibility, memory_date: memoryDate, show_likes_count: showLikes, share_users: shareUsers, share_groups: shareGroups }) });
     if (r.ok) { setEditing(false); onChanged(); setMsg("Art mis à jour."); setTimeout(()=>setMsg(null), 2000); }
@@ -145,6 +170,14 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
   const remove = async () => { if (!confirm("Supprimer cet art ?")) return; const r = await fetch(`/api/souvenirs/${memory.id}`, { method: "DELETE" }); if (r.ok) onDeleted(); };
   const deleteComment = async (id: string) => { const r = await fetch(`/api/souvenirs/${memory.id}/comments?commentId=${id}`, { method: "DELETE" }); if (r.ok) { loadComments(); onChanged(); } };
   const report = async () => { const reason = prompt("Pourquoi signalez-vous ce souvenir ?"); if (!reason) return; const r = await fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memory_id: memory.id, reason }) }); setMsg(r.ok ? "Signalement envoyé. Merci." : "Impossible d'envoyer le signalement."); setTimeout(()=>setMsg(null), 2500); };
+
+  const triggerCommentLike = async (commentId: string) => {
+    const current = commentLikes[commentId] || { count: 0, liked: false };
+    const newLiked = !current.liked;
+    const newCount = newLiked ? current.count + 1 : Math.max(0, current.count - 1);
+    setCommentLikes(prev => ({ ...prev, [commentId]: { count: newCount, liked: newLiked } }));
+    try { await fetch(`/api/comments/${commentId}/like`, { method: newLiked ? "POST" : "DELETE" }); } catch {}
+  };
 
   const photos = memory.memory_photos || [];
   const hero = photos[0]?.url;
@@ -236,18 +269,32 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
         </div>
 
         {openComments && (
-          <div style={{ marginTop: 8 }}>
-            {comments.length === 0 && <p className="muted" style={{ fontSize: 14 }}>Aucun commentaire.</p>}
-            {comments.filter(c=>!c.parent_id).map((c) => (
-              <div key={c.id} className="comment">
-                <div className="comment-head">
-                  <span>@{c.author?.username || "utilisateur"} · {new Date(c.created_at).toLocaleString("fr-FR")}</span>
-                  {c.user_id === currentUserId && <button className="btn-ghost" style={{ padding: 0 }} onClick={() => deleteComment(c.id)}><Trash2 size={13} /></button>}
+          <div ref={commentListRef} className="comments-section" style={{ marginTop: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Commentaires</h3>
+              <span className="muted" style={{ fontSize: 12 }}>{comments.length}</span>
+            </div>
+            {comments.length === 0 && <p className="muted" style={{ fontSize: 14, textAlign: "center", padding: "20px 0" }}>Aucun commentaire. Soyez le premier !</p>}
+            <div className="comments-list">
+              {comments.filter(c=>!c.parent_id).map((c) => (
+                <CommentThread key={c.id} comment={c} allComments={comments} currentUserId={currentUserId} memoryId={memory.id}
+                  onDelete={deleteComment} onReply={setReplyingTo} onLike={triggerCommentLike}
+                  likeData={commentLikes[c.id]} allLikes={commentLikes} />
+              ))}
+            </div>
+            {replyingTo && (
+              <div className="reply-form" style={{ marginTop: 12, padding: 12, background: "rgba(124,58,237,0.08)", border: "1px solid rgba(124,58,237,0.2)", borderRadius: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                  <span className="muted" style={{ fontSize: 13 }}>Réponse à @{comments.find(c => c.id === replyingTo)?.author?.username}</span>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setReplyingTo(null)}><X size={14} /></button>
                 </div>
-                <div style={{ whiteSpace: "pre-wrap" }}>{c.body}</div>
+                <form onSubmit={(e) => { e.preventDefault(); submitReply(replyingTo!); }} style={{ display: "flex", gap: 8 }}>
+                  <input value={replyBody} onChange={(e) => setReplyBody(e.target.value)} placeholder="Écrire une réponse..." style={{ flex: 1 }} maxLength={2000} />
+                  <button className="btn btn-primary" type="submit" disabled={loading || !replyBody.trim()}><Send size={16} /></button>
+                </form>
               </div>
-            ))}
-            <form onSubmit={submitComment} style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            )}
+            <form onSubmit={submitComment} style={{ display: "flex", gap: 8, marginTop: 16 }}>
               <input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Écrire un commentaire..." style={{ flex: 1 }} maxLength={2000} />
               <button className="btn btn-primary" type="submit" disabled={loading || !body.trim()} aria-label="Envoyer"><Send size={16} /></button>
             </form>
@@ -275,5 +322,64 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
         </div>
       )}
     </article>
+  );
+}
+
+function CommentThread({ comment, allComments, currentUserId, memoryId, onDelete, onReply, onLike, likeData, allLikes }: {
+  comment: Comment; allComments: Comment[]; currentUserId: string | null; memoryId: string; onDelete: (id: string) => void; onReply: (id: string) => void; onLike: (id: string) => void; likeData?: { count: number; liked: boolean }; allLikes?: Record<string, { count: number; liked: boolean }>;
+}) {
+  const [showReplies, setShowReplies] = useState(false);
+  const replies = allComments.filter(c => c.parent_id === comment.id);
+  const likeCount = likeData?.count || 0;
+  const liked = likeData?.liked || false;
+  const isAuthor = currentUserId === comment.user_id;
+  const vibrationSupported = useRef(false);
+  useEffect(() => { vibrationSupported.current = "vibrate" in navigator; }, []);
+
+  const handleLike = () => {
+    if (vibrationSupported.current) { try { navigator.vibrate?.([8, 4, 8]); } catch {} }
+    onLike(comment.id);
+  };
+
+  return (
+    <div className="comment-thread" style={{ marginBottom: 16 }}>
+      <div className="comment" style={{ padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+        <div className="comment-head" style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, color: "var(--muted)", marginBottom: 6, flexWrap: "wrap" }}>
+          <span>@{comment.author?.username || "utilisateur"} · {new Date(comment.created_at).toLocaleString("fr-FR")}</span>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <button className={`comment-like-btn ${liked ? "liked" : ""}`} onClick={handleLike} aria-label={liked ? "Retirer le like" : "Liker"}>
+              <Heart size={14} style={{ fill: liked ? "#ef4444" : "none", stroke: liked ? "#ef4444" : "var(--muted)" }} />
+              {likeCount > 0 && <span style={{ fontSize: 11, color: liked ? "#ef4444" : "var(--muted)" }}>{likeCount}</span>}
+            </button>
+            {comment.parent_id && (
+              <button className="btn-ghost" style={{ padding: "2px 6px", fontSize: 11 }} onClick={() => {}}>Réponse</button>
+            )}
+            {isAuthor && <button className="btn-ghost" style={{ padding: 0 }} onClick={() => onDelete(comment.id)}><Trash2 size={13} /></button>}
+          </div>
+        </div>
+        <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{comment.body}</div>
+        {replies.length > 0 && (
+          <div style={{ marginTop: 8, marginLeft: 16, borderLeft: "2px solid rgba(140,170,255,0.15)", paddingLeft: 12 }}>
+            <button className="btn btn-ghost btn-sm" style={{ marginBottom: 8, padding: "4px 10px", fontSize: 12 }} onClick={() => setShowReplies(!showReplies)}>
+              <ChevronRight size={12} style={{ transform: showReplies ? "rotate(90deg)" : "rotate(0)" }} />
+              {showReplies ? `Masquer les ${replies.length} réponse(s)` : `Afficher les ${replies.length} réponse(s)`}
+            </button>
+            {showReplies && (
+              <div className="replies-list">
+                {replies.map((r) => (
+                  <CommentThread key={r.id} comment={r} allComments={allComments} currentUserId={currentUserId} memoryId={memoryId}
+                    onDelete={onDelete} onReply={onReply} onLike={onLike} likeData={allLikes?.[r.id]} allLikes={allLikes} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {comment.parent_id === null && (
+          <button className="btn btn-ghost btn-sm" style={{ marginTop: 8, padding: "6px 12px", fontSize: 12 }} onClick={() => onReply(comment.id)}>
+            <Reply size={13} /> Répondre
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

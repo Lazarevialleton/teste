@@ -4,12 +4,27 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import LogoTag from "@/components/LogoTag";
 import LikeHeart from "@/components/LikeHeart";
+import { ChevronLeft, MapPin, MessageCircle, Map } from "lucide-react";
 
-type M = any;
+type Memory = {
+  id: string;
+  title: string;
+  description: string | null;
+  memory_date: string;
+  latitude: number;
+  longitude: number;
+  visibility: "public" | "private";
+  author?: { id: string; username: string; display_name: string | null; avatar_url: string | null };
+  memory_photos?: Array<{ url: string | null }>;
+  likes_count: number | null;
+  liked_by_me: boolean;
+  comments_count?: number;
+  location_name?: string;
+};
 
 export default function FeedPage() {
   const router = useRouter();
-  const [items, setItems] = useState<M[]>([]);
+  const [items, setItems] = useState<Memory[]>([]);
   const [loading, setLoading] = useState(true);
   const [scope, setScope] = useState<"all" | "friends" | "mine">("all");
 
@@ -18,8 +33,8 @@ export default function FeedPage() {
     const r = await fetch(`/api/souvenirs?scope=${s}`, { cache: "no-store" });
     if (r.status === 401) { router.push("/login"); return; }
     const d = await r.json().catch(() => ({}));
-    const list: M[] = d.memories || [];
-    const detailed = await Promise.all(list.slice(0, 20).map(async (m: M) => {
+    const list: Memory[] = d.memories || [];
+    const detailed = await Promise.all(list.slice(0, 20).map(async (m: Memory) => {
       const dr = await fetch(`/api/souvenirs/${m.id}`, { cache: "no-store" });
       const dd = await dr.json().catch(() => ({}));
       return dd.memory || m;
@@ -29,51 +44,123 @@ export default function FeedPage() {
   };
   useEffect(() => { load(scope); }, [scope]);
 
-  return (
-    <main className="page-wrap">
-      <div className="page-card glass" style={{ maxWidth: 860 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
-          <div>
-            <LogoTag />
-            <p className="muted" style={{ margin: "8px 0 0" }}>Le fil des arts</p>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <select className="btn btn-sm" value={scope} onChange={(e) => setScope(e.target.value as any)}>
-              <option value="all">Publics</option>
-              <option value="friends">Moi + amis</option>
-              <option value="mine">Les miens</option>
-            </select>
-            <button className="btn" onClick={() => router.push("/")}>← Carte</button>
-          </div>
-        </div>
+  const handleViewOnMap = (memory: Memory) => {
+    router.push(`/?memory=${memory.id}`);
+  };
 
-        {loading && <p className="muted">Chargement...</p>}
-        <div className="feed-list">
+  const handleBackToGlobe = () => {
+    router.push("/");
+  };
+
+  const formatDate = (dateStr: string) => {
+    return new Date(dateStr).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  };
+
+  const getVisibilityLabel = (vis: string) => {
+    return vis === "public" ? "Monde" : vis === "private" ? "Privé" : "Amis";
+  };
+
+  const getVisibilityClass = (vis: string) => {
+    return vis === "public" ? "vis-public" : vis === "private" ? "vis-private" : "vis-friends";
+  };
+
+  return (
+    <main className="feed-page">
+      <header className="feed-header">
+        <button className="back-btn" onClick={handleBackToGlobe} aria-label="Retour au globe">
+          <ChevronLeft size={22} />
+          <span>Globe</span>
+        </button>
+        <div className="header-center">
+          <LogoTag />
+        </div>
+        <div className="header-right" />
+      </header>
+
+      <div className="feed-filters">
+        <select
+          className="filter-select"
+          value={scope}
+          onChange={(e) => setScope(e.target.value as "all" | "friends" | "mine")}
+        >
+          <option value="all">Monde</option>
+          <option value="friends">Amis</option>
+          <option value="mine">Moi</option>
+        </select>
+      </div>
+
+      <div className="feed-content">
+        {loading && <div className="feed-loading">Chargement des souvenirs...</div>}
+        {!loading && items.length === 0 && (
+          <div className="feed-empty-state">
+            <MapPin size={48} className="empty-icon" />
+            <p>Aucun souvenir à afficher</p>
+            <span className="muted">Changez de filtre ou créez votre premier art</span>
+          </div>
+        )}
+        <div className="feed-list" role="feed">
           {items.map((m) => (
-            <article key={m.id} className="memory-card-feed">
-              {m.memory_photos?.[0]?.url ? (
-                <img src={m.memory_photos[0].url} alt="" style={{ width: "100%", maxHeight: 520, objectFit: "cover", display: "block", background: "#0b1022" }} />
-              ) : (
-                <div style={{ height: 220, display: "grid", placeItems: "center", color: "var(--muted)", background: "#0b1022" }}>Pas de photo</div>
-              )}
-              <div className="memory-card-body">
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
-                  <div>
-                    <p className="muted" style={{ margin: 0, fontSize: 13 }}>{m.author?.username ? `@${m.author?.username}` : "Souvenir"} · {m.memory_date || ""}</p>
-                    <h2 className="memory-title" style={{ marginTop: 6 }}>{m.title}</h2>
+            <article key={m.id} className="feed-card">
+              <div className="card-media">
+                {m.memory_photos?.[0]?.url ? (
+                  <img src={m.memory_photos[0].url} alt={m.title} loading="lazy" />
+                ) : (
+                  <div className="card-placeholder">
+                    <MapPin size={32} />
                   </div>
-                  <span className={`badge ${m.visibility === "private" ? "badge-private" : "badge-public"}`}>{m.visibility === "private" ? "privé" : "public"}</span>
+                )}
+                <span className={`visibility-badge ${getVisibilityClass(m.visibility)}`}>
+                  {getVisibilityLabel(m.visibility)}
+                </span>
+              </div>
+              <div className="card-body">
+                <div className="card-header">
+                  <div className="author-info">
+                    <div className="author-avatar">
+                      {m.author?.avatar_url ? (
+                        <img src={m.author.avatar_url} alt="" />
+                      ) : (
+                        <span>{m.author?.username?.charAt(0).toUpperCase() || "?"}</span>
+                      )}
+                    </div>
+                    <div className="author-details">
+                      <span className="author-name">@{m.author?.username || "utilisateur"}</span>
+                      <time className="card-date">{formatDate(m.memory_date)}</time>
+                    </div>
+                  </div>
                 </div>
-                {m.description && <p style={{ margin: "12px 0 0", lineHeight: 1.65, whiteSpace: "pre-wrap" }}>{m.description}</p>}
-                {m.audio_url && <div style={{ marginTop: 12 }}><audio controls preload="none" src={m.audio_url} style={{ width: "100%" }} /></div>}
-                <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button className="btn btn-sm" onClick={() => router.push(`/?memory=${m.id}`)}>Voir sur la carte</button>
-                  <LikeHeart memoryId={m.id} initialLiked={!!m.liked_by_me} initialCount={m.likes_count ?? null} size={30} />
+                <h2 className="card-title">{m.title}</h2>
+                {m.location_name && (
+                  <div className="card-location">
+                    <MapPin size={14} />
+                    <span>{m.location_name}</span>
+                  </div>
+                )}
+                {m.description && <p className="card-description">{m.description}</p>}
+                <div className="card-actions">
+                  <button
+                    className="action-btn view-btn"
+                    onClick={() => handleViewOnMap(m)}
+                    aria-label="Voir sur le globe"
+                  >
+                    <Map size={18} />
+                    <span>Voir</span>
+                  </button>
+                  <LikeHeart
+                    memoryId={m.id}
+                    initialLiked={!!m.liked_by_me}
+                    initialCount={m.likes_count ?? null}
+                    size={28}
+                    label={true}
+                  />
+                  <button className="action-btn comments-btn" aria-label="Commentaires">
+                    <MessageCircle size={18} />
+                    <span>{m.comments_count || 0}</span>
+                  </button>
                 </div>
               </div>
             </article>
           ))}
-          {!loading && items.length === 0 && <p className="muted">Aucun souvenir à afficher.</p>}
         </div>
       </div>
     </main>

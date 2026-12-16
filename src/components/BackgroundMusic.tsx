@@ -1,106 +1,90 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
+import { useMusic } from "@/lib/MusicContext";
 
-const STORAGE_KEY = "gpg_music_wanted";
+export default function BackgroundMusic() {
+  const { playing, wanted, toggle } = useMusic();
+  const [mounted, setMounted] = useState(false);
 
-// AudioContext partagé avec sfx.ts
-let sharedAudioContext: AudioContext | null = null;
-function getSharedAudioContext(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return null;
-  if (!sharedAudioContext || sharedAudioContext.state === "closed") sharedAudioContext = new Ctx();
-  return sharedAudioContext;
-}
+  useEffect(() => { setMounted(true); }, []);
 
-export default function BackgroundMusic({ src = "/ambiance.mp3" }: { src?: string }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [wanted, setWanted] = useState(true);
-  const unlockRef = useRef<() => void>();
-
-  useEffect(() => {
-    try { setWanted(localStorage.getItem(STORAGE_KEY) !== "0"); } catch {}
-  }, []);
-
-  const tryPlay = useCallback(async () => {
-    const a = audioRef.current;
-    if (!a) return;
-    if (!wanted) return;
-    try {
-      const actx = getSharedAudioContext();
-      if (actx && actx.state === "suspended") await actx.resume();
-      await a.play();
-      setPlaying(true);
-      if (unlockRef.current) {
-        window.removeEventListener("pointerdown", unlockRef.current);
-        window.removeEventListener("visibilitychange", unlockRef.current);
-        unlockRef.current = undefined;
-      }
-    } catch {
-      setPlaying(false);
-    }
-  }, [wanted]);
-
-  useEffect(() => {
-    const a = new Audio(src);
-    a.loop = true;
-    a.volume = 0.32;
-    a.preload = "auto";
-    a.muted = false;
-    audioRef.current = a;
-
-    a.play().then(() => {
-      setPlaying(true);
-    }).catch(() => {
-      setPlaying(false);
-      const unlock = () => tryPlay();
-      unlockRef.current = unlock;
-      window.addEventListener("pointerdown", unlock, { passive: true });
-      window.addEventListener("visibilitychange", unlock, { passive: true });
-    });
-
-    return () => {
-      a.pause();
-      audioRef.current = null;
-      if (unlockRef.current) {
-        window.removeEventListener("pointerdown", unlockRef.current);
-        window.removeEventListener("visibilitychange", unlockRef.current);
-      }
-    };
-  }, [src, tryPlay]);
-
-  const toggle = async () => {
-    const a = audioRef.current;
-    if (!a) return;
-    if (playing) {
-      a.pause();
-      setPlaying(false);
-      setWanted(false);
-      try { localStorage.setItem(STORAGE_KEY, "0"); } catch {}
-      return;
-    }
-    setWanted(true);
-    try { localStorage.setItem(STORAGE_KEY, "1"); } catch {}
-    await tryPlay();
-  };
+  if (!mounted) return null;
 
   return (
     <button
       type="button"
       onClick={toggle}
       data-sfx="off"
-      className="btn btn-sm glass"
-      style={{ position: "fixed", left: 16, bottom: "calc(16px + env(safe-area-inset-bottom))", zIndex: 60, borderRadius: 999, padding: "10px 12px" }}
+      className="btn btn-sm glass music-toggle-btn"
+      style={{ position: "fixed", left: 16, bottom: "calc(16px + env(safe-area-inset-bottom))", zIndex: 60, borderRadius: 999, padding: "10px 14px" }}
       aria-label={playing ? "Couper la musique" : "Lancer la musique"}
       aria-pressed={playing}
-      title={playing ? "Couper la musique" : "Lancer la musique (ou cliquez n'importe où)"}
+      title={playing ? "Couper la musique" : "Lancer la musique"}
     >
       {playing ? <Volume2 size={16} /> : <VolumeX size={16} />}
-      <span style={{ fontSize: 12 }}>Musique</span>
-      {!playing && wanted && <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#fbbf24" }} />}
+      <span style={{ fontSize: 12, marginLeft: 6 }}>Musique</span>
+      {!playing && wanted && <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#fbbf24", marginLeft: 6 }} />}
     </button>
+  );
+}
+
+export function MusicVolumeControl() {
+  const { volume, setVolume, wanted, setWanted, playing, toggle } = useMusic();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
+
+  if (!mounted) return null;
+
+  return (
+    <div className="music-controls-panel glass" style={{ padding: 16, borderRadius: 16, marginTop: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+        <button
+          type="button"
+          onClick={toggle}
+          data-sfx="off"
+          className="btn btn-sm"
+          style={{ padding: "10px 14px", borderRadius: 12 }}
+          aria-label={playing ? "Couper la musique" : "Lancer la musique"}
+        >
+          {playing ? <Volume2 size={18} /> : <VolumeX size={18} />}
+        </button>
+        <div style={{ flex: 1 }}>
+          <label style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}>Musique d'ambiance</label>
+          <p className="muted" style={{ fontSize: 12, marginTop: 2 }}>{playing ? "En lecture" : wanted ? "En attente d'interaction" : "Désactivée"}</p>
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <label style={{ display: "block", fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>Volume</label>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={volume}
+          onChange={(e) => setVolume(parseFloat(e.target.value))}
+          style={{ width: "100%", accentColor: "#7dd3fc" }}
+          aria-label="Volume de la musique"
+        />
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4, fontSize: 11, color: "var(--muted)" }}>
+          <span>Muet</span>
+          <span>{Math.round(volume * 100)}%</span>
+          <span>Max</span>
+        </div>
+      </div>
+
+      <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, cursor: "pointer" }}>
+        <input
+          type="checkbox"
+          checked={wanted}
+          onChange={(e) => setWanted(e.target.checked)}
+          style={{ width: 18, height: 18, accentColor: "#7dd3fc" }}
+        />
+        <span>Lecture automatique au chargement (si autorisé par le navigateur)</span>
+      </label>
+    </div>
   );
 }

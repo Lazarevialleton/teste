@@ -3,6 +3,7 @@ import "./globals.css";
 import AuthSessionGuard from "@/components/AuthSessionGuard";
 import BackgroundMusic from "@/components/BackgroundMusic";
 import UiSoundEffects from "@/components/UiSoundEffects";
+import { MusicProvider } from "@/lib/MusicContext";
 
 export const metadata: Metadata = {
   title: "GPGraff",
@@ -23,8 +24,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <AuthSessionGuard />
         <UiSoundEffects />
-        {children}
-        <BackgroundMusic />
+        <MusicProvider>
+          {children}
+          <BackgroundMusic />
+        </MusicProvider>
       </body>
     </html>
   );
