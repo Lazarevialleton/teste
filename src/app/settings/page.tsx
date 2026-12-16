@@ -33,6 +33,7 @@ export default function SettingsPage() {
   const [newEmail, setNewEmail] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [tab, setTab] = useState<"profil" | "amis" | "securite" | "compte">("profil");
 
   const load = async () => {
     const pRes = await fetch("/api/profile", { cache: "no-store" });
@@ -137,6 +138,14 @@ export default function SettingsPage() {
         {msg && <div className="success" style={{ marginBottom: 12 }}>{msg}</div>}
         {err && <div className="error" style={{ marginBottom: 12 }}>{err}</div>}
 
+        <nav className="settings-nav glass" style={{ marginBottom: 14 }}>
+          <button className={tab === "profil" ? "active" : ""} onClick={() => setTab("profil")}>Profil</button>
+          <button className={tab === "amis" ? "active" : ""} onClick={() => setTab("amis")}>Amis & groupes</button>
+          <button className={tab === "securite" ? "active" : ""} onClick={() => setTab("securite")}>Sécurité</button>
+          <button className={tab === "compte" ? "active" : ""} onClick={() => setTab("compte")}>Compte</button>
+        </nav>
+
+        <div className={`settings-section ${tab === "profil" ? "active" : ""}`}>
         <div className="card glass">
           <h2 style={{ marginTop: 0 }}>Compte</h2>
           <div style={{ display: "flex", gap: 16, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
@@ -161,6 +170,9 @@ export default function SettingsPage() {
           </form>
         </div>
 
+        </div>
+
+        <div className={`settings-section ${tab === "securite" ? "active" : ""}`}>
         <div className="card glass">
           <h2 style={{ marginTop: 0 }}>Mot de passe</h2>
           <div className="field"><label>Ancien mot de passe</label><input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" /></div>
@@ -183,6 +195,12 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        </div>
+
+        <div className={`settings-section ${tab === "amis" ? "active" : ""}`}>
+        </div>
+
+        <div className={`settings-section ${tab === "amis" ? "active" : ""}`}>
         <div className="card glass">
           <h2 style={{ marginTop: 0 }}>Amis & groupes</h2>
           <form onSubmit={search} style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
@@ -223,11 +241,18 @@ export default function SettingsPage() {
           ))}
         </div>
 
+        </div>
+
+        <div className={`settings-section ${tab === "compte" ? "active" : ""}`}>
+        </div>
+
+        <div className={`settings-section ${tab === "compte" ? "active" : ""}`}>
         <div className="card glass">
           <h2 style={{ marginTop: 0, color: "#fecaca" }}>Supprimer le compte</h2>
           <p className="muted">Action définitive. Vos souvenirs et données associées sont supprimés.</p>
           <div className="field"><label>Tapez SUPPRIMER pour confirmer</label><input value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} /></div>
           <button className="btn btn-danger" onClick={async () => { if (await api("/api/account/delete", "DELETE", { confirm: deleteConfirm })) { router.push("/login"); router.refresh(); } }}>Supprimer définitivement mon compte</button>
+        </div>
         </div>
       </div>
     </main>

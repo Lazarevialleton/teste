@@ -1,92 +1,93 @@
-export function playSnip() {
-  if (typeof window === "undefined") return;
-  const Ctx = window.AudioContext || (window as any).webkitAudioContext;
-  if (!Ctx) return;
-  const ctx = new Ctx();
-  const now = ctx.currentTime;
+let audioCtx: AudioContext | null = null;
 
+function getCtx() {
+  if (typeof window === "undefined") return null;
+  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx || audioCtx.state === "closed") audioCtx = new Ctx();
+  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+
+function noiseBurst(ctx: AudioContext, now: number, dur: number, freq: number, q: number, vol: number, type: BiquadFilterType = "bandpass") {
   const noise = ctx.createBufferSource();
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.08, ctx.sampleRate);
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.01));
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * (dur / 5)));
   noise.buffer = buffer;
-  const hp = ctx.createBiquadFilter();
-  hp.type = "highpass"; hp.frequency.value = 1800;
-  const gp = ctx.createGain();
-  gp.gain.setValueAtTime(0.6, now);
-  gp.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-  noise.connect(hp).connect(gp).connect(ctx.destination);
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  noise.connect(f).connect(g).connect(ctx.destination);
   noise.start(now);
+  return noise;
+}
 
+export function playPlierCut() {
+  const ctx = getCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  // metal clack
+  noiseBurst(ctx, now, 0.09, 3200, 4, 0.75, "bandpass");
   const osc = ctx.createOscillator();
-  const g2 = ctx.createGain();
+  const g = ctx.createGain();
   osc.type = "square";
-  osc.frequency.setValueAtTime(900, now);
-  osc.frequency.exponentialRampToValueAtTime(120, now + 0.05);
-  g2.gain.setValueAtTime(0.15, now);
-  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-  osc.connect(g2).connect(ctx.destination);
+  osc.frequency.setValueAtTime(1800, now);
+  osc.frequency.exponentialRampToValueAtTime(220, now + 0.045);
+  g.gain.setValueAtTime(0.18, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+  osc.connect(g).connect(ctx.destination);
   osc.start(now); osc.stop(now + 0.07);
-
-  noise.onended = () => { ctx.close().catch(() => {}); };
+  // wire snap / ping
+  const o2 = ctx.createOscillator(); const g2 = ctx.createGain();
+  o2.type = "triangle";
+  o2.frequency.setValueAtTime(3400, now + 0.015);
+  o2.frequency.exponentialRampToValueAtTime(900, now + 0.12);
+  g2.gain.setValueAtTime(0.0001, now); g2.gain.linearRampToValueAtTime(0.2, now + 0.018); g2.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+  o2.connect(g2).connect(ctx.destination); o2.start(now); o2.stop(now + 0.15);
+  // tail rattle
+  noiseBurst(ctx, now + 0.03, 0.08, 900, 1, 0.08, "highpass");
 }
 
-export function playFenceCut() {
-  if (typeof window === "undefined") return;
-  const Ctx = window.AudioContext || (window as any).webkitAudioContext;
-  if (!Ctx) return;
-  const ctx = new Ctx();
-  const now = ctx.currentTime;
-  // metallic snip
-  const noise = ctx.createBufferSource();
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.12, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.015));
-  noise.buffer = buffer;
-  const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 3200; bp.Q.value = 2.5;
-  const g = ctx.createGain(); g.gain.setValueAtTime(0.7, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-  noise.connect(bp).connect(g).connect(ctx.destination);
-  noise.start(now);
-  // wire ping
-  const osc = ctx.createOscillator();
-  const g2 = ctx.createGain();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(2600, now);
-  osc.frequency.exponentialRampToValueAtTime(700, now + 0.09);
-  g2.gain.setValueAtTime(0.22, now);
-  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-  osc.connect(g2).connect(ctx.destination);
-  osc.start(now); osc.stop(now + 0.13);
-  // small rattle
-  const osc2 = ctx.createOscillator();
-  const g3 = ctx.createGain();
-  osc2.type = "square"; osc2.frequency.setValueAtTime(140, now + 0.02);
-  g3.gain.setValueAtTime(0.06, now + 0.02); g3.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-  osc2.connect(g3).connect(ctx.destination);
-  osc2.start(now + 0.02); osc2.stop(now + 0.1);
-  noise.onended = () => { ctx.close().catch(() => {}); };
-}
+export function playFenceCut() { playPlierCut(); }
 
 export function playScribble() {
-  if (typeof window === "undefined") return;
-  const Ctx = window.AudioContext || (window as any).webkitAudioContext;
-  if (!Ctx) return;
-  const ctx = new Ctx();
+  const ctx = getCtx(); if (!ctx) return;
   const now = ctx.currentTime;
-  const dur = 0.16;
+  const dur = 0.18;
   const buffer = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) {
     const t = i / ctx.sampleRate;
-    const scratch = (Math.random() * 2 - 1) * 0.6;
-    const tone = Math.sin(t * 180 * Math.PI * 2) * 0.15;
-    data[i] = (scratch + tone) * Math.exp(-t * 14) * (0.7 + 0.3 * Math.sin(t * 55 * Math.PI * 2));
+    const scratch = (Math.random() * 2 - 1) * 0.55;
+    const tone = Math.sin(t * 190 * Math.PI * 2) * 0.12;
+    data[i] = (scratch + tone) * Math.exp(-t * 13) * (0.75 + 0.25 * Math.sin(t * 60 * Math.PI * 2));
   }
   const src = ctx.createBufferSource(); src.buffer = buffer;
-  const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1600; bp.Q.value = 0.7;
-  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 4200;
-  const g = ctx.createGain(); g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-  src.connect(bp).connect(lp).connect(g).connect(ctx.destination);
+  const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1700; bp.Q.value = 0.8;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.24, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  src.connect(bp).connect(g).connect(ctx.destination);
   src.start(now);
-  src.onended = () => { ctx.close().catch(() => {}); };
+}
+
+export function playUiClick(kind: "button" | "soft" | "nav" = "button") {
+  const ctx = getCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  if (kind === "nav") {
+    osc.type = "sine"; osc.frequency.setValueAtTime(620, now); osc.frequency.exponentialRampToValueAtTime(320, now + 0.05);
+    g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+  } else if (kind === "soft") {
+    osc.type = "sine"; osc.frequency.setValueAtTime(420, now); osc.frequency.exponentialRampToValueAtTime(260, now + 0.04);
+    g.gain.setValueAtTime(0.045, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  } else {
+    osc.type = "triangle"; osc.frequency.setValueAtTime(900, now); osc.frequency.exponentialRampToValueAtTime(260, now + 0.035);
+    g.gain.setValueAtTime(0.09, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  }
+  osc.connect(g).connect(ctx.destination); osc.start(now); osc.stop(now + 0.07);
+}
+
+export function playSuccess() {
+  const ctx = getCtx(); if (!ctx) return;
+  const now = ctx.currentTime;
+  [523, 784].forEach((f, i) => { const o = ctx.createOscillator(); const g = ctx.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001, now+i*0.06); g.gain.linearRampToValueAtTime(0.06, now+i*0.06+0.01); g.gain.exponentialRampToValueAtTime(0.001, now+i*0.06+0.18); o.connect(g).connect(ctx.destination); o.start(now+i*0.06); o.stop(now+i*0.06+0.2); });
 }

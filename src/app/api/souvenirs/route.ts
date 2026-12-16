@@ -132,6 +132,17 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // optional audio
+  const audio = form.get("audio");
+  if (audio instanceof File && audio.size > 0) {
+    if (audio.size > 15 * 1024 * 1024) return NextResponse.json({ error: "Audio trop volumineux (max 15 Mo)." }, { status: 400 });
+    const ext = (audio.name.split(".").pop() || "mp3").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp3";
+    const path = `${user.id}/${memory.id}/audio_${Date.now()}.${ext}`;
+    const bytes = new Uint8Array(await audio.arrayBuffer());
+    const { error: upErr } = await supabase.storage.from("memory-audio").upload(path, bytes, { contentType: audio.type || "audio/mpeg", upsert: false });
+    if (!upErr) await supabase.from("memories").update({ audio_path: path }).eq("id", memory.id).eq("user_id", user.id);
+  }
+
   return NextResponse.json({ id: memory.id }, { status: 201 });
 }
 

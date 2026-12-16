@@ -14,6 +14,7 @@ export default function CreateMemoryPanel({
   const [memoryDate, setMemoryDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [visibility, setVisibility] = useState<"public" | "private">("private");
   const [files, setFiles] = useState<File[]>([]);
+  const [audio, setAudio] = useState<File | null>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [shareUsers, setShareUsers] = useState<string[]>([]);
@@ -48,6 +49,7 @@ export default function CreateMemoryPanel({
     fd.set("share_users", JSON.stringify(shareUsers));
     fd.set("share_groups", JSON.stringify(shareGroups));
     files.forEach((f) => fd.append("photos", f));
+    if (audio) fd.set("audio", audio);
     const res = await fetch("/api/souvenirs", { method: "POST", body: fd });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
@@ -79,6 +81,11 @@ export default function CreateMemoryPanel({
         <div className="field">
           <label htmlFor="title">Titre du souvenir</label>
           <input id="title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Coucher de soleil à Lisbonne" />
+        </div>
+
+        <div className="field">
+          <label>Musique / ambiance (optionnel)</label>
+          <input className="audio-input" type="file" accept="audio/*" onChange={(e) => setAudio(e.target.files?.[0] || null)} />
         </div>
 
         <div className="field">

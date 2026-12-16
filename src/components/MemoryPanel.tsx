@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Memory, Comment } from "@/lib/types";
 import { Heart, Send, Trash2, X, Pencil, Flag, MessageCircle, MapPin } from "lucide-react";
 
-type M = Memory & { comments_enabled?: boolean; comment_replies_enabled?: boolean; show_likes_count?: boolean; thumb_url?: string | null; dist?: number };
+type M = Memory & { comments_enabled?: boolean; comment_replies_enabled?: boolean; show_likes_count?: boolean; thumb_url?: string | null; dist?: number; audio_url?: string | null };
 
 export default function MemoryPanel({
   memory, currentUserId, onClose, onChanged, onDeleted, nearby, onOpenNearby, feed,
@@ -145,6 +145,7 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
             <h2 className="memory-title">{memory.title}</h2>
             <p className="muted" style={{ margin: "4px 0 10px", fontSize: 13 }}>Par @{memory.author?.username || "utilisateur"}</p>
             {memory.description && <p style={{ marginTop: 0, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{memory.description}</p>}
+            {memory.audio_url && <div style={{ marginTop: 12 }}><p className="muted" style={{ margin: "0 0 6px", fontSize: 12 }}>Ambiance sonore</p><audio controls preload="none" src={memory.audio_url} style={{ width: "100%" }} /></div>}
           </>
         )}
 

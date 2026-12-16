@@ -7,7 +7,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { createClient } from "@/lib/supabase/client";
 import type { Memory } from "@/lib/types";
-import { LogOut, Search, Settings, User } from "lucide-react";
+import { LogOut, Search, Settings, User, Users, Newspaper } from "lucide-react";
 import Starfield from "@/components/Starfield";
 import CreateMemoryPanel from "@/components/CreateMemoryPanel";
 import MemoryPanel from "@/components/MemoryPanel";
@@ -34,6 +34,7 @@ export default function GlobeApp() {
   const [mapReady, setMapReady] = useState(false);
   const [scope, setScope] = useState<"all" | "friends" | "mine">("all");
   const [zoom, setZoom] = useState(1.6);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -293,31 +294,40 @@ export default function GlobeApp() {
           <LogoTag />
         </div>
 
-        <form className="search-wrap" onSubmit={onSearch}>
-          <Search size={16} className="search-icon" />
-          <input
-            className="search-input"
-            placeholder="Rechercher une adresse, une ville, un pays..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {results.length > 0 && (
-            <div className="search-results glass">
-              {results.map((r, i) => (
-                <div key={i} className="search-item" onClick={() => goToResult(r)}>
-                  {r.display_name}
+        <div className={`search-wrap ${searchOpen ? "open" : "collapsed"}`}>
+          <button className="btn btn-sm search-toggle" type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => (document.querySelector('.search-input') as HTMLInputElement | null)?.focus(), 50); }} aria-label="Rechercher une adresse" title="Rechercher">
+            <Search size={16} />
+          </button>
+          {searchOpen && (
+            <form className="search-form" onSubmit={onSearch}>
+              <input
+                className="search-input"
+                placeholder="Rechercher une adresse, une ville..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                autoFocus
+              />
+              {results.length > 0 && (
+                <div className="search-results glass">
+                  {results.map((r, i) => (
+                    <div key={i} className="search-item" onClick={() => { goToResult(r); setSearchOpen(false); }}>
+                      {r.display_name}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </form>
           )}
-        </form>
+        </div>
 
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <select className="btn btn-sm" value={scope} onChange={(e) => setScope(e.target.value as any)} style={{ paddingRight: 8 }}>
-            <option value="all">Souvenirs publics</option>
+            <option value="all">Publics</option>
             <option value="friends">Moi + amis</option>
             <option value="mine">Mes souvenirs</option>
           </select>
+          <button className="btn btn-sm" onClick={() => router.push("/feed")} title="Fil d'actu"><Newspaper size={16} /> <span className="hide-mobile">Fil</span></button>
+          <button className="btn btn-sm" onClick={() => router.push("/social")} title="Amis"><Users size={16} /> <span className="hide-mobile">Amis</span></button>
           <button className="btn btn-sm" onClick={() => router.push("/profile")} title="Profil"><User size={16} /> <span className="hide-mobile">Profil</span></button>
           <button className="btn btn-sm" onClick={() => router.push("/settings")} title="Réglages"><Settings size={16} /></button>
           <button className="btn btn-sm btn-ghost" onClick={logout} title="Déconnexion"><LogOut size={16} /></button>

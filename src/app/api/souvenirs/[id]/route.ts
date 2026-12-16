@@ -33,10 +33,17 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       })
   );
 
+  let audio_url: string | null = null;
+  if (memory.audio_path) {
+    const { data } = await supabase.storage.from("memory-audio").createSignedUrl(memory.audio_path, 3600);
+    audio_url = data?.signedUrl || null;
+  }
+
   return NextResponse.json({
     memory: {
       ...memory,
       memory_photos: withUrls,
+      audio_url,
       likes_count: showLikes ? count || 0 : null,
       comments_enabled: memory.author?.comments_enabled !== false,
       comment_replies_enabled: memory.author?.comment_replies_enabled === true,
