@@ -65,15 +65,36 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (typeof body.memory_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.memory_date)) patch.memory_date = body.memory_date;
   if (body.visibility === "public" || body.visibility === "private") patch.visibility = body.visibility;
   if (typeof body.show_likes_count === "boolean") patch.show_likes_count = body.show_likes_count;
-  if (Object.keys(patch).length === 0) return NextResponse.json({ error: "Aucune modification." }, { status: 400 });
+  if (Object.keys(patch).length === 0 && !body.share_users && !body.share_groups) {
+    return NextResponse.json({ error: "Aucune modification." }, { status: 400 });
+  }
 
   const { error } = await supabase.from("memories").update(patch).eq("id", id).eq("user_id", user.id);
   if (error) return NextResponse.json({ error: "Modification refusée." }, { status: 403 });
 
-  // si on passe en public, on nettoie les partages (pas nécessaire, mais cohérent)
   if (patch.visibility === "public") {
     await supabase.from("memory_shares").delete().eq("memory_id", id);
     await supabase.from("memory_share_groups").delete().eq("memory_id", id);
+  } else if (patch.visibility === "private" || !patch.visibility) {
+    const { data: mem } = await supabase.from("memories").select("visibility").eq("id", id).single();
+    if (mem?.visibility === "private") {
+      if (Array.isArray(body.share_users)) {
+        await supabase.from("memory_shares").delete().eq("memory_id", id);
+        const validUsers = body.share_users.filter((uid: string) => typeof uid === "string" && uid !== user.id);
+        if (validUsers.length > 0) {
+          const rows = validUsers.map((uid: string) => ({ memory_id: id, shared_with_user_id: uid }));
+          await supabase.from("memory_shares").insert(rows);
+        }
+      }
+      if (Array.isArray(body.share_groups)) {
+        await supabase.from("memory_share_groups").delete().eq("memory_id", id);
+        const validGroups = body.share_groups.filter((gid: string) => typeof gid === "string");
+        if (validGroups.length > 0) {
+          const rows = validGroups.map((gid: string) => ({ memory_id: id, group_id: gid }));
+          await supabase.from("memory_share_groups").insert(rows);
+        }
+      }
+    }
   }
 
   return NextResponse.json({ ok: true });

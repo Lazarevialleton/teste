@@ -7,20 +7,26 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { createClient } from "@/lib/supabase/client";
 import type { Memory } from "@/lib/types";
-import { LogOut, Search, Settings, User, Users, Newspaper, Menu, X, Compass } from "lucide-react";
+import { LogOut, Search, Settings, User, Users, Newspaper, Menu, X, Compass, ChevronUp } from "lucide-react";
 import Starfield from "@/components/Starfield";
 import CreateMemoryPanel from "@/components/CreateMemoryPanel";
 import MemoryPanel from "@/components/MemoryPanel";
+import PliersCursor from "@/components/PliersCursor";
 
 type SearchResult = { display_name: string; lat: string; lon: string; boundingbox?: string[] };
 type MemoryLite = Memory & { thumb_url?: string | null; photo_count?: number };
+
+const MEMORY_SOURCE_ID = "memories";
+const MEMORY_LAYER_ID = "memories-layer";
+const CLUSTER_SOURCE_ID = "memory-clusters";
+const CLUSTER_LAYER_ID = "clusters-layer";
+const CLUSTER_COUNT_LAYER_ID = "cluster-count-layer";
 
 export default function GlobeApp() {
   const router = useRouter();
   const supabase = useMemo(() => { try { return createClient(); } catch { return null; } }, []);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [memories, setMemories] = useState<MemoryLite[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
@@ -35,12 +41,36 @@ export default function GlobeApp() {
   const [scope, setScope] = useState<"all" | "friends" | "mine">("all");
   const [zoom, setZoom] = useState(1.6);
   const [searchOpen, setSearchOpen] = useState(false);
-    const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Array<{id: string; type: string; read: boolean; data: any; created_at: string}>>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
+  const [cursorBiting, setCursorBiting] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPrefersReducedMotion(mediaQuery.matches);
+    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mediaQuery.addEventListener("change", handler);
+    return () => mediaQuery.removeEventListener("change", handler);
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
-  }, [supabase]);
+    const channel = supabase
+      .channel("notifications")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, (payload) => {
+        const newNotif = payload.new as any;
+        setNotifications(prev => [newNotif, ...prev]);
+        setUnreadCount(prev => prev + 1);
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [supabase, userId]);
 
   const loadMemories = useCallback(async () => {
     const res = await fetch(`/api/souvenirs?scope=${scope}`, { cache: "no-store" });
@@ -61,27 +91,21 @@ export default function GlobeApp() {
         sources: {
           bluemarble: {
             type: "raster",
-            tiles: [
-              "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg",
-            ],
+            tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"],
             tileSize: 256,
             attribution: "© EOX / Sentinel-2 cloudless",
             maxzoom: 8,
           },
           esri: {
             type: "raster",
-            tiles: [
-              "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-            ],
+            tiles: ["https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
             tileSize: 256,
             attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
             maxzoom: 19,
           },
           labels: {
             type: "raster",
-            tiles: [
-              "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-            ],
+            tiles: ["https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
             tileSize: 256,
             attribution: "© Esri",
             maxzoom: 19,
@@ -125,9 +149,11 @@ export default function GlobeApp() {
     map.on("style.load", () => {
       try { map.setProjection({ type: "globe" } as any); } catch {}
       setMapReady(true);
+      initMemoryLayers(map);
     });
 
     map.on("zoomend", () => setZoom(map.getZoom()));
+    map.on("moveend", () => updateMemoryClusters(map));
 
     map.on("click", (e) => {
       const z = map.getZoom();
@@ -142,75 +168,192 @@ export default function GlobeApp() {
       setShowCreate(true);
     });
 
+    map.on("mousemove", (e) => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (rect) {
+        setCursorPos({ x: e.point.x, y: e.point.y });
+      }
+    });
+
     mapRef.current = map;
     return () => {
-      markersRef.current.forEach((m) => m.remove());
-      markersRef.current = [];
       map.remove();
       mapRef.current = null;
     };
   }, []);
 
-  const clusters = useMemo(() => {
-    if (zoom >= 8) {
-      return memories.map((m) => ({ key: m.id, lat: m.latitude, lng: m.longitude, items: [m], representative: m }));
-    }
-    const cell = (v: number, size: number) => Math.floor(v / size);
-    const size = zoom < 3 ? 18 : zoom < 5 ? 8 : zoom < 7 ? 3 : 1.2;
-    const map = new Map<string, MemoryLite[]>();
-    for (const m of memories) {
-      const k = `${cell(m.latitude, size)}:${cell(m.longitude, size)}`;
-      const arr = map.get(k) || [];
-      arr.push(m);
-      map.set(k, arr);
-    }
-    return Array.from(map.entries()).map(([k, items]) => {
-      const sorted = [...items].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
-      const rep = sorted[0];
-      const lat = items.reduce((s, i) => s + i.latitude, 0) / items.length;
-      const lng = items.reduce((s, i) => s + i.longitude, 0) / items.length;
-      return { key: k, lat, lng, items: sorted, representative: rep };
+  const initMemoryLayers = (map: maplibregl.Map) => {
+    if (map.getSource(MEMORY_SOURCE_ID)) return;
+
+    map.addSource(MEMORY_SOURCE_ID, {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
     });
-  }, [memories, zoom]);
+
+    map.addSource(CLUSTER_SOURCE_ID, {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+      cluster: true,
+      clusterMaxZoom: 7,
+      clusterRadius: 50,
+    });
+
+    map.addLayer({
+      id: CLUSTER_LAYER_ID,
+      type: "circle",
+      source: CLUSTER_SOURCE_ID,
+      filter: ["has", "point_count"],
+      paint: {
+        "circle-radius": [
+          "step",
+          ["get", "point_count"],
+          20,
+          10, 28,
+          100, 36,
+        ],
+        "circle-color": [
+          "step",
+          ["get", "point_count"],
+          "#7dd3fc",
+          10, "#c4b5fd",
+          100, "#a78bfa",
+        ],
+        "circle-stroke-width": 2,
+        "circle-stroke-color": "#0b1022",
+        "circle-opacity": 0.9,
+      },
+    });
+
+    map.addLayer({
+      id: CLUSTER_COUNT_LAYER_ID,
+      type: "symbol",
+      source: CLUSTER_SOURCE_ID,
+      filter: ["has", "point_count"],
+      layout: {
+        "text-field": "{point_count_abbreviated}",
+        "text-font": ["DIN Offc Pro Medium", "Arial Unicode MS Bold"],
+        "text-size": 12,
+      },
+      paint: {
+        "text-color": "#ffffff",
+        "text-halo-color": "#0b1022",
+        "text-halo-width": 1,
+      },
+    });
+
+    map.addLayer({
+      id: MEMORY_LAYER_ID,
+      type: "symbol",
+      source: MEMORY_SOURCE_ID,
+      filter: ["!", ["has", "point_count"]],
+      layout: {
+        "icon-image": "memory-pin",
+        "icon-size": 0.6,
+        "icon-anchor": "bottom",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+      paint: {
+        "icon-opacity": 1,
+      },
+    });
+
+    addPinImages(map);
+  };
+
+  const addPinImages = (map: maplibregl.Map) => {
+    const createPinSVG = (thumbUrl: string | null, isMine: boolean, isCluster: boolean, count?: number) => {
+      const borderColor = isMine ? "#a78bfa" : "#7dd3fc";
+      const dotColor = isMine ? "#a78bfa" : "#38bdf8";
+      if (isCluster && count && count > 1) {
+        return `<svg width="58" height="58" viewBox="0 0 58 58" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0" y="0" width="58" height="58" rx="14" fill="#0b1022" stroke="#c4b5fd" stroke-width="2"/>
+          ${thumbUrl ? `<image x="2" y="2" width="54" height="54" href="${thumbUrl}" clip-path="url(#clip)"/>` : `<rect x="2" y="2" width="54" height="54" rx="12" fill="#111a33"/>`}
+          <defs><clipPath id="clip"><rect x="2" y="2" width="54" height="54" rx="12"/></clipPath></defs>
+          <circle cx="48" cy="10" r="11" fill="#7c3aed" stroke="#0b1022" stroke-width="2"/>
+          <text x="48" y="13" font-size="11" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${count > 99 ? "99+" : count}</text>
+        </svg>`;
+      }
+      const thumb = thumbUrl ? `<image x="2" y="2" width="50" height="50" href="${thumbUrl}" clip-path="url(#clip)"/>` : `<rect x="2" y="2" width="50" height="50" rx="10" fill="#111a33"/>`;
+      return `<svg width="54" height="66" viewBox="0 0 54 66" xmlns="http://www.w3.org/2000/svg">
+        <defs><clipPath id="clip"><rect x="0" y="0" width="54" height="54" rx="12"/></clipPath></defs>
+        <rect x="0" y="0" width="54" height="54" rx="12" fill="#0b1022" stroke="${borderColor}" stroke-width="2"/>
+        ${thumb}
+        <circle cx="27" cy="59" r="6" fill="${dotColor}" stroke="#0b1022" stroke-width="2"/>
+      </svg>`;
+    };
+
+    const updatePinImages = () => {
+      const uniquePins: Record<string, string> = {};
+      memories.forEach(m => {
+        const key = `${m.id}-${m.user_id === userId}`;
+        if (!uniquePins[key]) {
+          uniquePins[key] = createPinSVG(m.thumb_url || null, m.user_id === userId, false);
+        }
+      });
+      Object.entries(uniquePins).forEach(([key, svg]) => {
+        const imgName = `memory-pin-${key}`;
+        if (!map.hasImage(imgName)) {
+          const img = new Image();
+          img.onload = () => { if (mapRef.current) mapRef.current!.addImage(imgName, img, { sdf: false }); };
+          img.src = `data:image/svg+xml;base64,${btoa(svg)}`;
+        }
+      });
+    };
+
+    updatePinImages();
+  };
+
+  const updateMemoryClusters = (map: maplibregl.Map) => {
+    if (!map.getSource(MEMORY_SOURCE_ID) || !map.getSource(CLUSTER_SOURCE_ID)) return;
+
+    const currentZoom = map.getZoom();
+    let features: GeoJSON.Feature[] = [];
+
+    if (currentZoom >= 8) {
+      features = memories.map(m => ({
+        type: "Feature",
+        id: m.id,
+        geometry: { type: "Point", coordinates: [m.longitude, m.latitude] },
+        properties: { id: m.id, thumb_url: m.thumb_url, mine: m.user_id === userId },
+      }));
+    } else {
+      const cell = (v: number, size: number) => Math.floor(v / size);
+      const size = currentZoom < 3 ? 18 : currentZoom < 5 ? 8 : currentZoom < 7 ? 3 : 1.2;
+      const clusters: Record<string, MemoryLite[]> = {};
+      memories.forEach(m => {
+        const k = `${cell(m.latitude, size)}:${cell(m.longitude, size)}`;
+        const arr = clusters[k] || [];
+        arr.push(m);
+        clusters[k] = arr;
+      });
+      features = Object.entries(clusters).map(([k, items]) => {
+        const sorted = [...items].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+        const rep = sorted[0];
+        const lat = items.reduce((s, i) => s + i.latitude, 0) / items.length;
+        const lng = items.reduce((s, i) => s + i.longitude, 0) / items.length;
+        return {
+          type: "Feature",
+          id: k,
+          geometry: { type: "Point", coordinates: [lng, lat] },
+          properties: { cluster: true, point_count: items.length, thumb_url: rep.thumb_url, mine: rep.user_id === userId },
+        };
+      });
+    }
+
+    const source = map.getSource(MEMORY_SOURCE_ID) as maplibregl.GeoJSONSource;
+    const clusterSource = map.getSource(CLUSTER_SOURCE_ID) as maplibregl.GeoJSONSource;
+    if (source) source.setData({ type: "FeatureCollection", features: features.filter(f => f.properties && !f.properties.cluster) });
+    if (clusterSource) clusterSource.setData({ type: "FeatureCollection", features: features.filter(f => f.properties && f.properties.cluster) });
+
+    addPinImages(map);
+  };
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
-    let visibleClusters = clusters;
-    if (zoom < 3 && map) {
-      const center = map.getCenter();
-      visibleClusters = clusters.filter((c) => {
-        const dx = c.lng - center.lng;
-        const dy = c.lat - center.lat;
-        return dx * dx + dy * dy < 180 * 180;
-      });
-    }
-    visibleClusters.forEach((c) => {
-      const el = document.createElement("button");
-      el.className = "memory-pin";
-      const rep = c.representative;
-      const count = c.items.length;
-      const thumb = rep.thumb_url;
-      const mine = rep.user_id === userId;
-      el.innerHTML = count > 1
-        ? `<span class="memory-pin-cluster">${thumb ? `<img src="${thumb}" alt="" class="memory-pin-photo" />` : `<span class="memory-pin-photo memory-pin-empty"></span>`}<span class="memory-pin-badge">${count}</span></span>`
-        : `<span class="memory-pin-frame" style="border-color:${mine ? "#a78bfa" : "#7dd3fc"}">${thumb ? `<img src="${thumb}" alt="" class="memory-pin-photo" />` : `<span class="memory-pin-photo memory-pin-empty">📍</span>`}</span><span class="memory-pin-dot" style="background:${mine ? "#a78bfa" : "#38bdf8"}"></span>`;
-      el.onclick = (ev) => {
-        ev.stopPropagation();
-        if (count === 1) {
-          openMemory(rep);
-        } else {
-          openCluster(c.items, c.lng, c.lat);
-        }
-      };
-      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
-        .setLngLat([c.lng, c.lat])
-        .addTo(map);
-      markersRef.current.push(marker);
-    });
-  }, [clusters, mapReady, userId, zoom]);
+    updateMemoryClusters(map);
+  }, [memories, mapReady, userId, zoom]);
 
   const openMemory = async (mem: MemoryLite, feedItems?: MemoryLite[]) => {
     const res = await fetch(`/api/souvenirs/${mem.id}`, { cache: "no-store" });
@@ -230,12 +373,6 @@ export default function GlobeApp() {
       setFeed([mem, ...near]);
     }
     mapRef.current?.flyTo({ center: [mem.longitude, mem.latitude], zoom: Math.max(mapRef.current?.getZoom() || 10, 13.5), duration: 800 });
-  };
-
-  const openCluster = async (items: MemoryLite[], lng: number, lat: number) => {
-    const sorted = [...items].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
-    mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current?.getZoom() || 8, 11), duration: 700 });
-    await openMemory(sorted[0], sorted);
   };
 
   const nearby = useMemo(() => {
@@ -277,6 +414,7 @@ export default function GlobeApp() {
     mapRef.current?.flyTo({ center: [lng, lat], zoom: z, duration: 1400, essential: true });
     setResults([]);
     setQuery(r.display_name.split(",").slice(0, 3).join(","));
+    setSearchOpen(false);
   };
 
   const resetNorth = () => {
@@ -292,22 +430,60 @@ export default function GlobeApp() {
     router.refresh();
   };
 
+  const toggleNotifications = () => {
+    setShowNotifications(!showNotifications);
+    if (showNotifications) {
+      setUnreadCount(0);
+      notifications.filter(n => !n.read).forEach(n => {
+        fetch(`/api/notifications/${n.id}/read`, { method: "POST" }).catch(() => {});
+      });
+      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    }
+  };
+
+  const handleFeedToggle = () => {
+    setFeedOpen(!feedOpen);
+    if (!feedOpen) {
+      loadMemories();
+    }
+  };
+
+  const handleNotificationClick = (n: any) => {
+    if (n.type === "friend_request" || n.type === "friend_accepted") {
+      router.push("/social");
+    } else if (n.type === "new_memory" || n.type === "like" || n.type === "comment") {
+      router.push(`/?memory=${n.data?.memory_id}`);
+    }
+    setShowNotifications(false);
+    setMenuOpen(false);
+  };
+
+  const handleCursorDown = () => setCursorBiting(true);
+  const handleCursorUp = () => setCursorBiting(false);
+
+  useEffect(() => {
+    window.addEventListener("mousedown", handleCursorDown);
+    window.addEventListener("mouseup", handleCursorUp);
+    window.addEventListener("touchstart", handleCursorDown);
+    window.addEventListener("touchend", handleCursorUp);
+    return () => {
+      window.removeEventListener("mousedown", handleCursorDown);
+      window.removeEventListener("mouseup", handleCursorUp);
+      window.removeEventListener("touchstart", handleCursorDown);
+      window.removeEventListener("touchend", handleCursorUp);
+    };
+  }, []);
+
   const isMobile = typeof window !== "undefined" && window.innerWidth < 800;
 
   return (
     <div className="app-shell">
-      <Starfield impacts={zoom < 3.2} />
+      <Starfield impacts={zoom < 3.2} prefersReducedMotion={prefersReducedMotion} />
 
-      {/* Topbar - Desktop: hidden, shows on hover top. Mobile: hamburger menu */}
-      <header className={`topbar glass ${isMobile ? "visible" : ""} ${mobileDrawerOpen ? "drawer-open" : ""}`}>
-        <div className="brand">
-          <span className="brand-dot" />
-          <LogoTag />
-        </div>
-
-        <div className={`search-wrap ${searchOpen ? "open" : "collapsed"}`}>
-          <button className="btn btn-sm search-toggle" type="button" onClick={() => { setSearchOpen((v) => !v); setTimeout(() => (document.querySelector('.search-input') as HTMLInputElement | null)?.focus(), 50); }} aria-label="Rechercher une adresse" title="Rechercher">
-            <Search size={16} />
+      <header className={`topbar-minimal glass ${searchOpen ? "search-open" : ""} ${menuOpen ? "menu-open" : ""}`}>
+        <div className="topbar-left">
+          <button className="btn btn-ghost btn-icon" onClick={() => setSearchOpen(!searchOpen)} aria-label="Rechercher un lieu" title="Rechercher">
+            <Search size={20} />
           </button>
           {searchOpen && (
             <form className="search-form" onSubmit={onSearch}>
@@ -321,7 +497,7 @@ export default function GlobeApp() {
               {results.length > 0 && (
                 <div className="search-results glass">
                   {results.map((r, i) => (
-                    <div key={i} className="search-item" onClick={() => { goToResult(r); setSearchOpen(false); }}>
+                    <div key={i} className="search-item" onClick={() => goToResult(r)}>
                       {r.display_name}
                     </div>
                   ))}
@@ -331,56 +507,77 @@ export default function GlobeApp() {
           )}
         </div>
 
-        {/* Desktop actions */}
-        <div className="topbar-actions" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <select className="btn btn-sm" value={scope} onChange={(e) => setScope(e.target.value as any)} style={{ paddingRight: 8 }}>
-            <option value="all">Publics</option>
-            <option value="friends">Moi + amis</option>
-            <option value="mine">Mes arts</option>
-          </select>
-          <button className="btn btn-sm" onClick={() => router.push("/feed")} title="Fil d'actu"><Newspaper size={16} /> <span className="hide-mobile">Fil</span></button>
-          <button className="btn btn-sm" onClick={() => router.push("/social")} title="Amis"><Users size={16} /> <span className="hide-mobile">Amis</span></button>
-          <button className="btn btn-sm" onClick={() => router.push("/profile")} title="Profil"><User size={16} /> <span className="hide-mobile">Profil</span></button>
-          <button className="btn btn-sm" onClick={() => router.push("/settings")} title="Réglages"><Settings size={16} /></button>
-          <button className="btn btn-sm btn-ghost" onClick={logout} title="Déconnexion"><LogOut size={16} /></button>
+        <div className="topbar-right">
+          <button className="btn btn-ghost btn-icon" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu" title="Menu">
+            <Menu size={20} />
+            {unreadCount > 0 && <span className="notification-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>}
+          </button>
         </div>
-
-        {/* Mobile hamburger */}
-        <button className="mobile-menu-btn" onClick={() => setMobileDrawerOpen(!mobileDrawerOpen)} aria-label={mobileDrawerOpen ? "Fermer le menu" : "Ouvrir le menu"}>
-          {mobileDrawerOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
       </header>
 
-      {/* Mobile drawer */}
-      {mobileDrawerOpen && (
-        <div className="mobile-drawer glass" onClick={() => setMobileDrawerOpen(false)}>
-          <div className="mobile-drawer-content" onClick={(e) => e.stopPropagation()}>
-            <div className="mobile-drawer-header">
+      {menuOpen && (
+        <div className="menu-drawer glass" onClick={() => setMenuOpen(false)}>
+          <div className="menu-drawer-content" onClick={(e) => e.stopPropagation()}>
+            <div className="menu-header">
               <LogoTag />
-              <button onClick={() => setMobileDrawerOpen(false)} aria-label="Fermer"><X size={24} /></button>
+              <button className="btn btn-ghost btn-icon" onClick={() => setMenuOpen(false)} aria-label="Fermer"><X size={24} /></button>
             </div>
-            <div className="mobile-drawer-section">
-              <label className="mobile-drawer-label">Filtre</label>
-              <select className="mobile-drawer-select" value={scope} onChange={(e) => { setScope(e.target.value as any); setMobileDrawerOpen(false); }}>
+
+            <div className="menu-section">
+              <button className="menu-item" onClick={() => { router.push("/feed"); setMenuOpen(false); }}>
+                <Newspaper size={20} /> Fil d'actualité
+              </button>
+              <button className="menu-item" onClick={() => { router.push("/social"); setMenuOpen(false); }}>
+                <Users size={20} /> Amis
+              </button>
+              <button className="menu-item" onClick={() => { router.push("/profile"); setMenuOpen(false); }}>
+                <User size={20} /> Mon profil
+              </button>
+              <button className="menu-item" onClick={() => { router.push("/settings"); setMenuOpen(false); }}>
+                <Settings size={20} /> Réglages
+              </button>
+            </div>
+
+            <div className="menu-section">
+              <div className="menu-label">Filtre souvenirs</div>
+              <select className="menu-select" value={scope} onChange={(e) => { setScope(e.target.value as any); setMenuOpen(false); }}>
                 <option value="all">Publics</option>
                 <option value="friends">Moi + amis</option>
                 <option value="mine">Mes arts</option>
               </select>
             </div>
-            <div className="mobile-drawer-section">
-              <button className="mobile-drawer-btn" onClick={() => { router.push("/feed"); setMobileDrawerOpen(false); }}><Newspaper size={20} /> Fil d'actu</button>
-              <button className="mobile-drawer-btn" onClick={() => { router.push("/social"); setMobileDrawerOpen(false); }}><Users size={20} /> Amis</button>
-              <button className="mobile-drawer-btn" onClick={() => { router.push("/profile"); setMobileDrawerOpen(false); }}><User size={20} /> Profil</button>
-              <button className="mobile-drawer-btn" onClick={() => { router.push("/settings"); setMobileDrawerOpen(false); }}><Settings size={20} /> Réglages</button>
-              <button className="mobile-drawer-btn mobile-drawer-btn-danger" onClick={() => { logout(); setMobileDrawerOpen(false); }}><LogOut size={20} /> Déconnexion</button>
-            </div>
+
+            {showNotifications && (
+              <div className="menu-section notifications-panel">
+                <div className="notifications-header">
+                  <span>Notifications</span>
+                  <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); toggleNotifications(); }}>Tout lu</button>
+                </div>
+                {notifications.length === 0 ? (
+                  <p className="muted">Aucune notification</p>
+                ) : (
+                  notifications.slice(0, 10).map((n) => (
+                    <button key={n.id} className={`notification-item ${!n.read ? "unread" : ""}`} onClick={(e) => { e.stopPropagation(); handleNotificationClick(n); }}>
+                      <span className="notification-icon">{getNotificationIcon(n.type)}</span>
+                      <span className="notification-text">{getNotificationText(n)}</span>
+                      <span className="notification-time">{formatTime(n.created_at)}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+
+            <div className="menu-divider" />
+
+            <button className="menu-item danger" onClick={logout}>
+              <LogOut size={20} /> Déconnexion
+            </button>
           </div>
         </div>
       )}
 
       <div ref={containerRef} style={{ position: "absolute", inset: 0, zIndex: 1 }} />
 
-      {/* Desktop side controls (compass only on desktop) */}
       {!isMobile && (
         <div className="side-controls">
           <button className="compass glass" onClick={resetNorth} title="Réorienter le nord vers le haut">
@@ -393,6 +590,15 @@ export default function GlobeApp() {
         Survolez le globe, zoomez jusqu'au quartier puis cliquez pour <strong style={{ color: "#e9efff" }}>poser ton art</strong>.
         {notice && <div style={{ marginTop: 8, color: "#fcd34d" }}>{notice}</div>}
       </div>
+
+      <button
+        className="feed-toggle glass"
+        onClick={handleFeedToggle}
+        aria-label={feedOpen ? "Fermer le fil d'actualité" : "Ouvrir le fil d'actualité"}
+        title={feedOpen ? "Fermer le fil" : "Fil d'actualité"}
+      >
+        <ChevronUp size={24} />
+      </button>
 
       {showCreate && creatingAt && (
         <CreateMemoryPanel
@@ -417,7 +623,39 @@ export default function GlobeApp() {
         />
       )}
 
+      {feedOpen && (
+        <div className="feed-panel glass" onClick={() => setFeedOpen(false)}>
+          <div className="feed-panel-content" onClick={(e) => e.stopPropagation()}>
+            <div className="feed-header">
+              <h2>Fil d'actualité</h2>
+              <select className="feed-scope" value={scope} onChange={(e) => setScope(e.target.value as any)}>
+                <option value="all">Publics</option>
+                <option value="friends">Moi + amis</option>
+                <option value="mine">Mes arts</option>
+              </select>
+            </div>
+            <div className="feed-list">
+              {memories.slice(0, 20).map((m) => (
+                <button key={m.id} className="feed-item" onClick={(e) => { e.stopPropagation(); openMemory(m); }}>
+                  <div className="feed-item-thumb">
+                    {m.thumb_url ? <img src={m.thumb_url} alt="" /> : <div className="feed-empty">📍</div>}
+                  </div>
+                  <div className="feed-item-info">
+                    <p className="feed-item-title">{m.title}</p>
+                    <p className="feed-item-meta">@{m.author?.username} · {new Date(m.memory_date).toLocaleDateString("fr-FR")}</p>
+                    <span className={`pill ${m.visibility === "public" ? "pill-public" : "pill-private"}`}>{m.visibility === "public" ? "Public" : "Privé"}</span>
+                  </div>
+                </button>
+              ))}
+              {memories.length === 0 && <p className="muted">Aucun souvenir à afficher.</p>}
+            </div>
+          </div>
+        </div>
+      )}
+
       {searching && <div style={{ position: "absolute", top: 84, left: "50%", transform: "translateX(-50%)", zIndex: 25 }} className="pill glass">Recherche...</div>}
+
+      <PliersCursor x={cursorPos.x} y={cursorPos.y} biting={cursorBiting} />
     </div>
   );
 }
@@ -429,3 +667,36 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number) {
   const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+function getNotificationIcon(type: string) {
+  switch (type) {
+    case "friend_request": return "👤";
+    case "friend_accepted": return "✅";
+    case "new_memory": return "📍";
+    case "like": return "❤️";
+    case "comment": return "💬";
+    default: return "🔔";
+  }
+}
+
+function getNotificationText(n: any) {
+  switch (n.type) {
+    case "friend_request": return `@${n.data?.requester_username} vous a envoyé une demande d'ami`;
+    case "friend_accepted": return `@${n.data?.addressee_username} a accepté votre demande`;
+    case "new_memory": return `@${n.data?.author_username} a publié « ${n.data?.memory_title} »`;
+    case "like": return `@${n.data?.liker_username} a liké votre souvenir`;
+    case "comment": return `@${n.data?.commenter_username} a commenté votre souvenir`;
+    default: return "Nouvelle notification";
+  }
+}
+
+function formatTime(iso: string) {
+  const d = new Date(iso);
+  const now = new Date();
+  const diff = now.getTime() - d.getTime();
+  if (diff < 60000) return "à l'instant";
+  if (diff < 3600000) return `il y a ${Math.floor(diff / 60000)}min`;
+  if (diff < 86400000) return `il y a ${Math.floor(diff / 3600000)}h`;
+  return d.toLocaleDateString("fr-FR");
+}
+

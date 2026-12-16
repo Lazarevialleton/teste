@@ -95,6 +95,10 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
   const [msg, setMsg] = useState<string | null>(null);
   const [openComments, setOpenComments] = useState(expanded);
   const [locationName, setLocationName] = useState<string>("");
+  const [shareUsers, setShareUsers] = useState<string[]>([]);
+  const [shareGroups, setShareGroups] = useState<string[]>([]);
+  const [friends, setFriends] = useState<Array<{id: string; username: string; display_name: string | null}>>([]);
+  const [groups, setGroups] = useState<Array<{id: string; name: string}>>([]);
 
   const isOwner = currentUserId === memory.user_id;
 
@@ -110,6 +114,13 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
       setLocationName(memory.location_name);
     }
   }, [memory]);
+
+  useEffect(() => {
+    if (isOwner && memory.visibility === "private") {
+      fetch("/api/friends?accepted=1").then(r => r.json()).then(d => setFriends(d.friends || [])).catch(() => {});
+      fetch("/api/groups").then(r => r.json()).then(d => setGroups(d.groups || [])).catch(() => {});
+    }
+  }, [isOwner, memory.visibility]);
 
   const loadComments = async () => {
     const r = await fetch(`/api/souvenirs/${memory.id}/comments`, { cache: "no-store" });
@@ -127,7 +138,7 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
     else { const d = await r.json().catch(()=>({})); setMsg(d.error || "Erreur"); setTimeout(()=>setMsg(null),2500); }
   };
   const saveEdit = async () => {
-    const r = await fetch(`/api/souvenirs/${memory.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description, visibility, memory_date: memoryDate, show_likes_count: showLikes }) });
+    const r = await fetch(`/api/souvenirs/${memory.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description, visibility, memory_date: memoryDate, show_likes_count: showLikes, share_users: shareUsers, share_groups: shareGroups }) });
     if (r.ok) { setEditing(false); onChanged(); setMsg("Art mis à jour."); setTimeout(()=>setMsg(null), 2000); }
     else { const d = await r.json().catch(()=>({})); setMsg(d.error || "Erreur."); }
   };
@@ -170,6 +181,38 @@ function MemoryCard({ memory, currentUserId, expanded, onChanged, onDeleted, onO
               <select value={visibility} onChange={(e) => setVisibility(e.target.value as any)}><option value="private">Privé</option><option value="public">Public</option></select>
             </div>
             <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={showLikes} onChange={(e) => setShowLikes(e.target.checked)} /> Afficher le nombre de likes</label>
+            {visibility === "private" && (friends.length > 0 || groups.length > 0) && (
+              <div className="field" style={{ padding: 12, border: "1px solid var(--panel-border)", borderRadius: 12, marginTop: 8 }}>
+                <label style={{ marginBottom: 8, display: "block" }}>Partager avec (optionnel)</label>
+                <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>Seuls toi et les personnes/groupes sélectionnés verront cet art.</p>
+                {friends.length > 0 && (
+                  <div style={{ marginBottom: 10 }}>
+                    <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Amis</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {friends.map((f) => (
+                        <button type="button" key={f.id} className="pill" onClick={() => setShareUsers(prev => prev.includes(f.id) ? prev.filter(x => x !== f.id) : [...prev, f.id])}
+                          style={{ borderColor: shareUsers.includes(f.id) ? "#7dd3fc" : undefined, color: shareUsers.includes(f.id) ? "#7dd3fc" : undefined }}>
+                          @{f.username}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {groups.length > 0 && (
+                  <div>
+                    <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Groupes</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {groups.map((g) => (
+                        <button type="button" key={g.id} className="pill" onClick={() => setShareGroups(prev => prev.includes(g.id) ? prev.filter(x => x !== g.id) : [...prev, g.id])}
+                          style={{ borderColor: shareGroups.includes(g.id) ? "#c4b5fd" : undefined, color: shareGroups.includes(g.id) ? "#c4b5fd" : undefined }}>
+                          {g.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div style={{ display: "flex", gap: 8 }}><button className="btn btn-primary btn-sm" onClick={saveEdit}>Enregistrer</button><button className="btn btn-sm" onClick={() => setEditing(false)}>Annuler</button></div>
           </div>
         ) : (

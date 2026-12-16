@@ -1,17 +1,14 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 
-type CanDef = { left: string; top: string; color: string; delay: string; dur: string; rot: number; scale: number; drift: number; ease: string };
+type CanDef = { left: string; top: string; color: string; delay: string; dur: string; rot: number; scale: number; drift: number; ease: string; active: boolean };
 type Impact = { id: number; x: number; y: number; color: string };
 type EarthCan = { id: number; x: number; y: number; color: string; scale: number; progress: number; delay: string };
 
 const COLORS = ["#ff4fd8", "#7dd3fc", "#a3ff12", "#fbbf24", "#c4b5fd", "#fb7185", "#34d399", "#ff7a00", "#60a5fa", "#f472b6"];
 
-const BASE: CanDef[] = Array.from({ length: 9 }).map((_, i) => ({
-  left: `${i * 9}%`, top: `${10 + i * 7}%`, color: COLORS[i % COLORS.length],
-  delay: `${i * 1.3}s`, dur: "8s", rot: -18, scale: 0.9, drift: 28, ease: "linear",
-}));
+const CAN_COUNT = 6;
 
 function Can({ color }: { color: string }) {
   return (
@@ -71,31 +68,80 @@ function EarthApproachingCan({ color, scale, progress }: { color: string; scale:
   );
 }
 
-export default function Starfield({ showCans = true, impacts = false }: { showCans?: boolean; impacts?: boolean }) {
-  const [cans, setCans] = useState<CanDef[]>(BASE);
+export default function Starfield({ showCans = true, impacts = false, prefersReducedMotion = false }: { showCans?: boolean; impacts?: boolean; prefersReducedMotion?: boolean }) {
+  const [cans, setCans] = useState<CanDef[]>([]);
   const [booms, setBooms] = useState<Impact[]>([]);
   const [earthCans, setEarthCans] = useState<EarthCan[]>([]);
   const [zoomAlert, setZoomAlert] = useState(false);
   const lastWheelRef = useRef<number>(0);
+  const spawnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const boomTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const earthIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const animationFrameRef = useRef<ReturnType<typeof requestAnimationFrame> | null>(null);
+  const spawnedCountRef = useRef(0);
+
+  const rnd = useCallback((a: number, b: number) => a + Math.random() * (b - a), []);
+
+  const createCan = useCallback((index: number, immediate = false): CanDef => {
+    const startLeft = rnd(-15, -5);
+    const startTop = rnd(5, 85);
+    const endDrift = rnd(15, 35);
+    const rot = -18 - rnd(-5, 12);
+    const scale = 0.55 + rnd(0, 0.35);
+    const delay = immediate ? "0s" : `${rnd(0, 3).toFixed(2)}s`;
+    const color = COLORS[Math.floor(rnd(0, COLORS.length))];
+    const speedVariation = 0.8 + rnd(0, 0.4);
+    const dur = `${(4 * speedVariation).toFixed(1)}s`;
+
+    return {
+      left: `${startLeft}%`,
+      top: `${startTop}%`,
+      color,
+      delay,
+      dur,
+      rot,
+      scale,
+      drift: endDrift,
+      ease: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+      active: true,
+    };
+  }, [rnd]);
+
+  const spawnInitialCans = useCallback(() => {
+    const initial = Array.from({ length: CAN_COUNT }, (_, i) => createCan(i, i < 2));
+    setCans(initial);
+    spawnedCountRef.current = initial.length;
+  }, [createCan]);
 
   useEffect(() => {
-    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-    setCans(BASE.map((c, i) => ({
-      ...c,
-      left: `${rnd(-8, 78).toFixed(1)}%`,
-      top: `${rnd(4, 76).toFixed(1)}%`,
-      delay: `${rnd(0, 14).toFixed(2)}s`,
-      dur: "8s",
-      rot: -18 - rnd(-4, 10),
-      scale: 0.65 + rnd(0, 0.45),
-      drift: rnd(18, 42),
-      color: COLORS[(i + Math.floor(rnd(0, COLORS.length))) % COLORS.length],
-      ease: "linear",
-    })));
-  }, []);
+    if (prefersReducedMotion) return;
+
+    spawnInitialCans();
+
+    const checkAndSpawn = () => {
+      const check = () => {
+        setCans(prev => {
+          const active = prev.filter(c => c.active);
+          if (active.length < CAN_COUNT) {
+            const newCan = createCan(spawnedCountRef.current++);
+            return [...active, newCan];
+          }
+          return prev;
+        });
+      };
+      check();
+      spawnTimerRef.current = setTimeout(check, rnd(800, 2000));
+    };
+
+    spawnTimerRef.current = setTimeout(checkAndSpawn, 500);
+
+    return () => {
+      if (spawnTimerRef.current) clearTimeout(spawnTimerRef.current);
+    };
+  }, [createCan, prefersReducedMotion, rnd]);
 
   useEffect(() => {
-    if (!impacts) { setBooms([]); return; }
+    if (!impacts || prefersReducedMotion) { setBooms([]); return; }
     let id = 0;
     const tick = () => {
       const color = COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -106,47 +152,44 @@ export default function Starfield({ showCans = true, impacts = false }: { showCa
       setTimeout(() => setBooms((b) => b.filter((p) => p.id !== impact.id)), 1400);
     };
     tick();
-    const t = setInterval(tick, 30000); // 1 toutes les 30s
-    return () => clearInterval(t);
-  }, [impacts]);
+    boomTimerRef.current = setInterval(tick, 30000);
+    return () => { if (boomTimerRef.current) clearInterval(boomTimerRef.current); };
+  }, [impacts, prefersReducedMotion]);
 
-  // Bombes Terre-Vue (zoom < 2.5)
   useEffect(() => {
-    if (!impacts) { setEarthCans([]); return; }
+    if (!impacts || prefersReducedMotion) { setEarthCans([]); return; }
     let earthId = 0;
     const tick = () => {
-      if (Math.random() > 0.33) return; // 1 sur 3
+      if (Math.random() > 0.33) return;
       const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-      const delay = `${Math.random() * 2}s`;
+      const delay = `${Math.random() * 1.5}s`;
       const scale = 0.8 + Math.random() * 0.7;
       const newCan: EarthCan = { id: ++earthId, x: 50, y: 50, color, scale, progress: 0, delay };
       setEarthCans((c) => [...c.slice(-2), newCan]);
-      // Animer progress 0 -> 1 sur 3.5s
       let prog = 0;
       const animate = () => {
-        prog += 1/350; // ~3.5s à 60fps
+        prog += 1/280;
         if (prog >= 1) {
           setEarthCans((c) => c.filter((ec) => ec.id !== newCan.id));
           return;
         }
         setEarthCans((c) => c.map((ec) => ec.id === newCan.id ? { ...ec, progress: prog } : ec));
-        requestAnimationFrame(animate);
+        animationFrameRef.current = requestAnimationFrame(animate);
       };
       requestAnimationFrame(animate);
       setTimeout(() => setEarthCans((c) => c.filter((ec) => ec.id !== newCan.id)), 4000);
     };
     tick();
-    const t = setInterval(tick, 30000);
-    return () => clearInterval(t);
-  }, [impacts]);
+    earthIntervalRef.current = setInterval(tick, 25000);
+    return () => { if (earthIntervalRef.current) clearInterval(earthIntervalRef.current); if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current); };
+  }, [impacts, prefersReducedMotion]);
 
-  // Détection zoom + alerte
   useEffect(() => {
+    if (prefersReducedMotion) return;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) {
         const now = Date.now();
         if (now - lastWheelRef.current < 500) {
-          // Vérifier si une bombe Terre-Vue est proche du centre
           const hasNearbyEarthCan = earthCans.some(ec => ec.progress > 0.3 && ec.progress < 0.8);
           if (hasNearbyEarthCan) {
             setZoomAlert(true);
@@ -158,11 +201,11 @@ export default function Starfield({ showCans = true, impacts = false }: { showCa
     };
     window.addEventListener("wheel", onWheel, { passive: true });
     return () => window.removeEventListener("wheel", onWheel);
-  }, [earthCans]);
+  }, [earthCans, prefersReducedMotion]);
 
   return (
     <div className="starfield" aria-hidden>
-      {showCans && cans.map((c, i) => (
+      {showCans && cans.map((c, i) => c.active && (
         <span
           key={i}
           className="shooting-can"
@@ -216,4 +259,3 @@ export default function Starfield({ showCans = true, impacts = false }: { showCa
     </div>
   );
 }
-
