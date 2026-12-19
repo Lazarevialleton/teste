@@ -91,7 +91,7 @@ export default function PliersCursor({ x, y, biting }: { x: number; y: number; b
       if (jawLRef.current && jawRRef.current && handleLRef.current && handleRRef.current) {
         currentBiting += (targetBiting - currentBiting) * 0.22;
 
-        const jawAngle = THREE.MathUtils.lerp(0.65, 0.02, currentBiting);
+        const jawAngle = THREE.MathUtils.lerp(0.68, 0.015, currentBiting);
         jawLRef.current.rotation.z = -jawAngle;
         jawRRef.current.rotation.z = jawAngle;
 
@@ -169,7 +169,6 @@ function createPliersModel(): THREE.Group {
   const blackGripMaterial = createBlackGripMaterial();
   const steelMaterial = createSteelMaterial();
   const darkSteelMaterial = createDarkSteelMaterial();
-  const boltMaterial = createBoltMaterial();
   const cuttingEdgeMaterial = createCuttingEdgeMaterial();
 
   const handleLength = 155;
@@ -207,8 +206,10 @@ function createPliersModel(): THREE.Group {
   rightHandle.rotation.z = 0.35;
   group.add(rightHandle);
 
-  const pivot = createPivot(headWidth, headHeight, steelMaterial, boltMaterial, darkSteelMaterial);
-  pivot.position.set(0, 10, 0);
+  const pivot = createPivot(headWidth, headHeight);
+  // Pivot at the joint level, jaws will rotate around this point
+  const pivotY = 8;
+  pivot.position.set(0, pivotY, 0);
   group.add(pivot);
 
   const jawL = createBoltCutterJaw(
@@ -221,8 +222,9 @@ function createPliersModel(): THREE.Group {
     cuttingEdgeMaterial
   );
   jawL.name = "jawL";
-  jawL.position.set(-headWidth / 2, 10, 0);
-  jawL.rotation.z = -0.65;
+  // Position jaw so its base is at the pivot, tip extends upward
+  jawL.position.set(-headWidth / 2, pivotY, 0);
+  jawL.rotation.z = -0.68;
   const jawLGroup = new THREE.Group();
   jawLGroup.name = "jawL";
   jawLGroup.add(jawL);
@@ -238,8 +240,8 @@ function createPliersModel(): THREE.Group {
     cuttingEdgeMaterial
   );
   jawR.name = "jawR";
-  jawR.position.set(headWidth / 2, 10, 0);
-  jawR.rotation.z = 0.65;
+  jawR.position.set(headWidth / 2, pivotY, 0);
+  jawR.rotation.z = 0.68;
   const jawRGroup = new THREE.Group();
   jawRGroup.name = "jawR";
   jawRGroup.add(jawR);
@@ -328,53 +330,47 @@ function createBoltCutterHandle(
 
 function createPivot(
   headWidth: number,
-  headHeight: number,
-  steelMat: THREE.MeshStandardMaterial,
-  boltMat: THREE.MeshStandardMaterial,
-  darkSteelMat: THREE.MeshStandardMaterial
+  headHeight: number
 ): THREE.Group {
   const pivotGroup = new THREE.Group();
 
-  const baseGeom = new THREE.CylinderGeometry(headWidth / 2 + 4, headWidth / 2 + 4, headHeight, 24);
-  const base = new THREE.Mesh(baseGeom, steelMat);
-  base.position.y = headHeight / 2;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  pivotGroup.add(base);
+  // Minimalist black rectangle joint
+  const jointWidth = headWidth + 8;
+  const jointHeight = headHeight + 4;
+  const jointDepth = 10;
 
-  const recessGeom = new THREE.CylinderGeometry(headWidth / 2 - 3, headWidth / 2 - 3, headHeight + 2, 24);
-  const recess = new THREE.Mesh(recessGeom, darkSteelMat);
-  recess.position.y = headHeight / 2;
-  pivotGroup.add(recess);
+  const jointGeom = new THREE.BoxGeometry(jointWidth, jointHeight, jointDepth);
+  const jointMat = new THREE.MeshStandardMaterial({
+    color: 0x0a0a0a,
+    metalness: 0.95,
+    roughness: 0.1,
+    envMapIntensity: 1.5,
+  });
+  const joint = new THREE.Mesh(jointGeom, jointMat);
+  joint.position.y = headHeight / 2;
+  joint.castShadow = true;
+  joint.receiveShadow = true;
+  pivotGroup.add(joint);
 
-  const boltGeom = new THREE.CylinderGeometry(8, 8, headHeight + 3, 16);
-  const bolt = new THREE.Mesh(boltGeom, boltMat);
+  // Central bolt - minimal
+  const boltGeom = new THREE.CylinderGeometry(6, 6, jointDepth + 2, 12);
+  const boltMat2 = new THREE.MeshStandardMaterial({
+    color: 0x1a1a1a,
+    metalness: 0.95,
+    roughness: 0.05,
+    envMapIntensity: 2.0,
+  });
+  const bolt = new THREE.Mesh(boltGeom, boltMat2);
   bolt.position.y = headHeight / 2;
   bolt.castShadow = true;
   pivotGroup.add(bolt);
 
-  const boltHeadGeom = new THREE.CylinderGeometry(12, 10, 5, 16);
-  const boltHead = new THREE.Mesh(boltHeadGeom, boltMat);
-  boltHead.position.y = headHeight + 4;
+  // Bolt head - flat and minimal
+  const boltHeadGeom = new THREE.CylinderGeometry(10, 10, 3, 12);
+  const boltHead = new THREE.Mesh(boltHeadGeom, boltMat2);
+  boltHead.position.y = headHeight / 2 + jointDepth / 2 + 1.5;
   boltHead.castShadow = true;
   pivotGroup.add(boltHead);
-
-  const boltNutGeom = new THREE.CylinderGeometry(11, 11, 4, 12);
-  const boltNut = new THREE.Mesh(boltNutGeom, darkSteelMat);
-  boltNut.position.y = -2;
-  pivotGroup.add(boltNut);
-
-  const pinGeom = new THREE.CylinderGeometry(2.5, 2.5, headWidth + 12, 12);
-  const pinMat = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, metalness: 0.9, roughness: 0.2 });
-  const pin = new THREE.Mesh(pinGeom, pinMat);
-  pin.position.set(headWidth / 2 + 1, headHeight / 2, 0);
-  pin.rotation.z = Math.PI / 2;
-  pin.castShadow = true;
-  pivotGroup.add(pin);
-
-  const pin2 = pin.clone();
-  pin2.position.x = -headWidth / 2 - 1;
-  pivotGroup.add(pin2);
 
   return pivotGroup;
 }
@@ -391,16 +387,19 @@ function createBoltCutterJaw(
   const jawGroup = new THREE.Group();
   const sign = isLeft ? -1 : 1;
 
-  const jawBaseShape = new THREE.Shape();
+  // Make right jaw slightly shorter
+  const jawLength = isLeft ? length : length * 0.88;
   const baseW = headWidth / 2;
-  const tipW = 5;
+  const tipW = 4;
   const baseH = headHeight;
+
+  const jawBaseShape = new THREE.Shape();
   jawBaseShape.moveTo(-baseW, 0);
   jawBaseShape.lineTo(baseW, 0);
-  jawBaseShape.lineTo(sign * tipW, length);
-  jawBaseShape.lineTo(sign * tipW, length - 6);
-  jawBaseShape.lineTo(sign * baseW * 0.55, baseH);
-  jawBaseShape.lineTo(-sign * baseW * 0.55, baseH);
+  jawBaseShape.lineTo(sign * tipW, jawLength);
+  jawBaseShape.lineTo(sign * tipW, jawLength - 5);
+  jawBaseShape.lineTo(sign * baseW * 0.5, baseH);
+  jawBaseShape.lineTo(-sign * baseW * 0.5, baseH);
 
   const extrudeSettings = { depth: 9, bevelEnabled: true, bevelSegments: 3, bevelSize: 1.2, bevelThickness: 1.2 };
   const jawGeom = new THREE.ExtrudeGeometry(jawBaseShape, extrudeSettings);
@@ -410,34 +409,38 @@ function createBoltCutterJaw(
   jawMesh.receiveShadow = true;
   jawGroup.add(jawMesh);
 
-  const cuttingEdgeGeom = new THREE.BoxGeometry(tipW * 2, 2.5, 9);
+  // Cutting edge - black, at the very tip (this is where mouse position will be)
+  const cuttingEdgeGeom = new THREE.BoxGeometry(tipW * 2, 2, 9);
   const cuttingEdge = new THREE.Mesh(cuttingEdgeGeom, cuttingEdgeMat);
-  cuttingEdge.position.set(sign * (tipW + 0.5), length - 3, 0);
+  cuttingEdge.position.set(sign * (tipW + 0.5), jawLength - 2, 0);
   cuttingEdge.castShadow = true;
   jawGroup.add(cuttingEdge);
 
-  const serrationCount = 4;
+  // Serrations on cutting edge
+  const serrationCount = 3;
   for (let i = 0; i < serrationCount; i++) {
-    const serGeom = new THREE.BoxGeometry(1.5, 1, 9);
-    const serMat = new THREE.MeshStandardMaterial({ color: 0x151515, metalness: 0.95, roughness: 0.1 });
+    const serGeom = new THREE.BoxGeometry(1.2, 0.8, 9);
+    const serMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, metalness: 0.98, roughness: 0.05 });
     const ser = new THREE.Mesh(serGeom, serMat);
-    const t = i / (serrationCount - 1);
-    ser.position.set(sign * (tipW + 0.5 - t * (tipW - 1.5)), length - 3 - t * 16, 0);
-    ser.rotation.z = sign * 0.12;
+    const t = i / Math.max(1, serrationCount - 1);
+    ser.position.set(sign * (tipW + 0.5 - t * (tipW - 1)), jawLength - 2 - t * 12, 0);
+    ser.rotation.z = sign * 0.1;
     ser.castShadow = true;
     jawGroup.add(ser);
   }
 
-  const reinforcementGeom = new THREE.BoxGeometry(baseW * 1.1, 5, 7);
+  // Reinforcement
+  const reinforcementGeom = new THREE.BoxGeometry(baseW * 1.05, 5, 7);
   const reinforcement = new THREE.Mesh(reinforcementGeom, darkSteelMat);
   reinforcement.position.set(0, baseH / 2, 0);
   reinforcement.castShadow = true;
   jawGroup.add(reinforcement);
 
-  const highlightGeom = new THREE.BoxGeometry(baseW * 1.3, 0.8, 0.3);
-  const highlightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.1, transparent: true, opacity: 0.25 });
+  // Subtle highlight
+  const highlightGeom = new THREE.BoxGeometry(baseW * 1.2, 0.6, 0.2);
+  const highlightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.1, transparent: true, opacity: 0.15 });
   const highlight = new THREE.Mesh(highlightGeom, highlightMat);
-  highlight.position.set(sign * 1.5, 3, 4.65);
+  highlight.position.set(sign * 1.2, 2.5, 4.6);
   jawGroup.add(highlight);
 
   return jawGroup;
@@ -476,15 +479,6 @@ function createDarkSteelMaterial(): THREE.MeshStandardMaterial {
     metalness: 0.92,
     roughness: 0.12,
     envMapIntensity: 1.6,
-  });
-}
-
-function createBoltMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0xdddddd,
-    metalness: 0.96,
-    roughness: 0.08,
-    envMapIntensity: 2.2,
   });
 }
 

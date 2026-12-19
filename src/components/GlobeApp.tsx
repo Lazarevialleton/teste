@@ -7,11 +7,12 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { createClient } from "@/lib/supabase/client";
 import type { Memory } from "@/lib/types";
-import { LogOut, Search, Settings, User, Users, Newspaper, Menu, X, Compass, ChevronUp } from "lucide-react";
+import { LogOut, Search, Settings, User, Users, Newspaper, Menu, X, Compass, ChevronUp, ChevronLeft, MapPin } from "lucide-react";
 import Starfield from "@/components/Starfield";
 import CreateMemoryPanel from "@/components/CreateMemoryPanel";
 import MemoryPanel from "@/components/MemoryPanel";
 import PliersCursor from "@/components/PliersCursor";
+import LikeHeart from "@/components/LikeHeart";
 
 type SearchResult = { display_name: string; lat: string; lon: string; boundingbox?: string[] };
 type MemoryLite = Memory & { thumb_url?: string | null; photo_count?: number };
@@ -81,56 +82,58 @@ export default function GlobeApp() {
 
   useEffect(() => { loadMemories(); }, [loadMemories]);
 
-  useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    useEffect(() => {
+      if (!containerRef.current || mapRef.current) return;
 
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: {
-        version: 8,
-        sources: {
-          bluemarble: {
-            type: "raster",
-            tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"],
-            tileSize: 256,
-            attribution: "© EOX / Sentinel-2 cloudless",
-            maxzoom: 8,
+      const map = new maplibregl.Map({
+        container: containerRef.current,
+        style: {
+          version: 8,
+          sources: {
+            bluemarble: {
+              type: "raster",
+              tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"],
+              tileSize: 256,
+              attribution: "© EOX / Sentinel-2 cloudless",
+              maxzoom: 8,
+            },
+            esri: {
+              type: "raster",
+              tiles: ["https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+              tileSize: 256,
+              attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+              maxzoom: 19,
+            },
+            labels: {
+              type: "raster",
+              tiles: ["https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
+              tileSize: 256,
+              attribution: "© Esri",
+              maxzoom: 19,
+            },
           },
-          esri: {
-            type: "raster",
-            tiles: ["https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-            tileSize: 256,
-            attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
-            maxzoom: 19,
-          },
-          labels: {
-            type: "raster",
-            tiles: ["https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
-            tileSize: 256,
-            attribution: "© Esri",
-            maxzoom: 19,
-          },
+          layers: [
+            { id: "bg", type: "background", paint: { "background-color": "#040814" } },
+            { id: "bluemarble", type: "raster", source: "bluemarble", maxzoom: 7, paint: { "raster-saturation": 0.45, "raster-contrast": 0.2, "raster-brightness-min": 0.1, "raster-brightness-max": 1 } },
+            { id: "esri", type: "raster", source: "esri", minzoom: 5, paint: { "raster-fade-duration": 200, "raster-saturation": 0.05 } },
+            { id: "labels", type: "raster", source: "labels", minzoom: 2, paint: { "raster-fade-duration": 200, "raster-opacity": 0.95 } },
+          ],
         },
-        layers: [
-          { id: "bg", type: "background", paint: { "background-color": "#040814" } },
-          { id: "bluemarble", type: "raster", source: "bluemarble", maxzoom: 7, paint: { "raster-saturation": 0.45, "raster-contrast": 0.2, "raster-brightness-min": 0.1, "raster-brightness-max": 1 } },
-          { id: "esri", type: "raster", source: "esri", minzoom: 5, paint: { "raster-fade-duration": 200, "raster-saturation": 0.05 } },
-          { id: "labels", type: "raster", source: "labels", minzoom: 2, paint: { "raster-fade-duration": 200, "raster-opacity": 0.95 } },
-        ],
-      },
-      center: [2.35, 30],
-      zoom: 1.6,
-      maxZoom: 19,
-      minZoom: 1,
-      pitch: 0,
-      bearing: 0,
-      attributionControl: false,
-      dragRotate: true,
-      touchZoomRotate: true,
-      fadeDuration: 0,
-      renderWorldCopies: false,
-      maxTileCacheSize: 300,
-    });
+        center: [2.35, 30],
+        zoom: 1.6,
+        maxZoom: 19,
+        minZoom: 1,
+        pitch: 0,
+        bearing: 0,
+        attributionControl: false,
+        dragRotate: true,
+        touchZoomRotate: true,
+        fadeDuration: 0,
+        renderWorldCopies: false,
+        maxTileCacheSize: 300,
+      } as any);
+
+      try { map.setProjection({ type: "globe" }); } catch {}
 
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     map.scrollZoom.disable();
@@ -147,7 +150,6 @@ export default function GlobeApp() {
     });
 
     map.on("style.load", () => {
-      try { map.setProjection({ type: "globe" } as any); } catch {}
       setMapReady(true);
       initMemoryLayers(map);
     });
@@ -480,7 +482,7 @@ export default function GlobeApp() {
     <div className="app-shell">
       <Starfield impacts={zoom < 3.2} prefersReducedMotion={prefersReducedMotion} />
 
-      <header className={`topbar-minimal glass ${searchOpen ? "search-open" : ""} ${menuOpen ? "menu-open" : ""}`}>
+      <header className={`topbar-minimal ${searchOpen ? "search-open" : ""} ${menuOpen ? "menu-open" : ""}`}>
         <div className="topbar-left">
           <button className="btn btn-ghost btn-icon" onClick={() => setSearchOpen(!searchOpen)} aria-label="Rechercher un lieu" title="Rechercher">
             <Search size={20} />
@@ -627,27 +629,81 @@ export default function GlobeApp() {
         <div className="feed-panel glass" onClick={() => setFeedOpen(false)}>
           <div className="feed-panel-content" onClick={(e) => e.stopPropagation()}>
             <div className="feed-header">
-              <h2>Fil d'actualité</h2>
-              <select className="feed-scope" value={scope} onChange={(e) => setScope(e.target.value as any)}>
-                <option value="all">Publics</option>
-                <option value="friends">Moi + amis</option>
-                <option value="mine">Mes arts</option>
+              <button className="back-btn" onClick={(e) => { e.stopPropagation(); setFeedOpen(false); }} aria-label="Retour au globe">
+                <ChevronLeft size={22} />
+                <span>Globe</span>
+              </button>
+              <div className="header-center">
+                <LogoTag />
+              </div>
+              <div className="header-right" />
+            </div>
+            <div className="feed-filters">
+              <select
+                className="filter-select"
+                value={scope}
+                onChange={(e) => setScope(e.target.value as "all" | "friends" | "mine")}
+              >
+                <option value="all">Monde</option>
+                <option value="friends">Amis</option>
+                <option value="mine">Moi</option>
               </select>
             </div>
-            <div className="feed-list">
-              {memories.slice(0, 20).map((m) => (
-                <button key={m.id} className="feed-item" onClick={(e) => { e.stopPropagation(); openMemory(m); }}>
-                  <div className="feed-item-thumb">
-                    {m.thumb_url ? <img src={m.thumb_url} alt="" /> : <div className="feed-empty">📍</div>}
+            <div className="feed-content">
+              <div className="feed-list" role="feed">
+                {memories.slice(0, 20).map((m) => (
+                  <article key={m.id} className="feed-card">
+                    <div className="card-media">
+                      {m.thumb_url ? (
+                        <img src={m.thumb_url} alt={m.title} loading="lazy" />
+                      ) : (
+                        <div className="card-placeholder">
+                          <MapPin size={32} />
+                        </div>
+                      )}
+                      <span className={`visibility-badge ${m.visibility === "public" ? "vis-public" : "vis-private"}`}>
+                        {m.visibility === "public" ? "Monde" : "Privé"}
+                      </span>
+                    </div>
+                    <div className="card-body">
+                      <div className="card-header">
+                        <div className="author-info">
+                          <div className="author-avatar">
+                            {m.author?.avatar_url ? (
+                              <img src={m.author.avatar_url} alt="" />
+                            ) : (
+                              <span>{m.author?.username?.charAt(0).toUpperCase() || "?"}</span>
+                            )}
+                          </div>
+                          <div className="author-details">
+                            <span className="author-name">@{m.author?.username || "utilisateur"}</span>
+                            <time className="card-date">{new Date(m.memory_date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</time>
+                          </div>
+                        </div>
+                      </div>
+                      <h2 className="card-title">{m.title}</h2>
+                      <div className="card-actions">
+                        <button
+                          className="action-btn view-btn"
+                          onClick={(e) => { e.stopPropagation(); openMemory(m); }}
+                          aria-label="Voir sur le globe"
+                        >
+                          <MapPin size={18} />
+                          <span>Voir</span>
+                        </button>
+                        <LikeHeart memoryId={m.id} initialLiked={!!m.liked_by_me} initialCount={m.likes_count ?? null} size={28} label={true} onChanged={loadMemories} />
+                      </div>
+                    </div>
+                  </article>
+                ))}
+                {memories.length === 0 && (
+                  <div className="feed-empty-state">
+                    <MapPin size={48} className="empty-icon" />
+                    <p>Aucun souvenir à afficher</p>
+                    <span className="muted">Changez de filtre ou créez votre premier art</span>
                   </div>
-                  <div className="feed-item-info">
-                    <p className="feed-item-title">{m.title}</p>
-                    <p className="feed-item-meta">@{m.author?.username} · {new Date(m.memory_date).toLocaleDateString("fr-FR")}</p>
-                    <span className={`pill ${m.visibility === "public" ? "pill-public" : "pill-private"}`}>{m.visibility === "public" ? "Public" : "Privé"}</span>
-                  </div>
-                </button>
-              ))}
-              {memories.length === 0 && <p className="muted">Aucun souvenir à afficher.</p>}
+                )}
+              </div>
             </div>
           </div>
         </div>
